@@ -1,6 +1,92 @@
 use super::*;
 
 #[tokio::test(start_paused = true)]
+async fn broad_scans_use_the_current_screen_before_restoring_another_branch() {
+    for (device, reset) in [
+        ("chrome:fixture", None),
+        ("windows:41:42", None),
+        ("macos:41:42", Some("fixture.app")),
+        ("android-fixture", Some("fixture.app")),
+        ("ios-fixture", Some("fixture.app")),
+    ] {
+        let dir = Temp::new();
+        let fixture = Arc::new(Fixture(Mutex::new(FixtureState {
+            macos_flutter: device.starts_with("macos:"),
+            windows: device.starts_with("windows:"),
+            android: device.starts_with("android"),
+            ios: device.starts_with("ios"),
+            ..Default::default()
+        })));
+        let robot: Arc<dyn Robot> = fixture.clone();
+        let mut map = graph();
+        let opt: Options = serde_json::from_value(json!({
+            "deviceId":device, "resetAppId":reset, "allButtons":true,
+            "maxActions":2, "settleMs":100
+        }))
+        .unwrap();
+        scan(&robot, &opt, &AtomicBool::new(false), &mut map, &dir.0)
+            .await
+            .unwrap();
+        let state = fixture.0.lock().unwrap();
+        assert_eq!(state.taps, ["left", "back"], "{device}");
+        assert_eq!(state.resets, 0, "{device}");
+        assert_eq!(map.attempted, 2, "{device}");
+        assert_eq!(map.transitions[1].label, "Back", "{device}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn broad_scans_try_new_controls_before_repeating_a_selector() {
+    let dir = Temp::new();
+    let fixture = Arc::new(Fixture::default());
+    let robot: Arc<dyn Robot> = fixture.clone();
+    let mut map = graph();
+    let opt: Options = serde_json::from_value(json!({
+        "deviceId":"chrome:fixture", "allButtons":true, "maxActions":4, "settleMs":100
+    }))
+    .unwrap();
+    scan(&robot, &opt, &AtomicBool::new(false), &mut map, &dir.0)
+        .await
+        .unwrap();
+    assert_eq!(
+        fixture.0.lock().unwrap().taps,
+        ["left", "back", "right", "delete"]
+    );
+    let repeated = map.screens[2]
+        .controls
+        .iter()
+        .find(|control| control.label == "Back")
+        .unwrap();
+    assert_eq!(repeated.status, "pending");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_shorter_observed_path_can_bring_a_screen_within_the_depth_limit() {
+    let dir = Temp::new();
+    let fixture = Arc::new(Fixture(Mutex::new(FixtureState {
+        same_opens_right: true,
+        ..Default::default()
+    })));
+    let robot: Arc<dyn Robot> = fixture.clone();
+    let mut map = graph();
+    let opt: Options = serde_json::from_value(json!({
+        "deviceId":"chrome:fixture", "allButtons":true,
+        "maxActions":4, "maxDepth":2, "settleMs":100
+    }))
+    .unwrap();
+    scan(&robot, &opt, &AtomicBool::new(false), &mut map, &dir.0)
+        .await
+        .unwrap();
+    assert_eq!(
+        fixture.0.lock().unwrap().taps,
+        ["left", "same", "right", "back"]
+    );
+    assert_eq!(map.transitions[1].to, map.transitions[2].to);
+    assert_eq!(map.transitions[3].label, "Back");
+    assert_eq!(map.transitions[3].to, "s1");
+}
+
+#[tokio::test(start_paused = true)]
 async fn action_settling_does_not_wait_the_yaml_delay_twice() {
     let dir = Temp::new();
     let robot: Arc<dyn Robot> = Arc::new(Fixture::default());

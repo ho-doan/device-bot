@@ -43,6 +43,7 @@ struct Fixture(Mutex<FixtureState>);
 struct FixtureState {
     page: usize,
     macos_flutter: bool,
+    windows: bool,
     viewport_fixture: bool,
     viewport_last_slice: Option<i32>,
     android_discovery_stride: Option<i32>,
@@ -62,6 +63,7 @@ struct FixtureState {
     foreground_reads_until_ready: u8,
     disconnect_on_tap: Option<&'static str>,
     extra_left_action: bool,
+    same_opens_right: bool,
     disconnected: bool,
     recoveries: usize,
     xctest_generation: Option<usize>,
@@ -139,6 +141,8 @@ impl Robot for Fixture {
         let state = self.0.lock().unwrap();
         let (id, platform) = if state.macos_flutter {
             ("macos-host", Platform::Macos)
+        } else if state.windows {
+            ("windows:41:42", Platform::Windows)
         } else if state.android {
             (
                 if state.recoveries == 0 {
@@ -303,7 +307,12 @@ impl Robot for Fixture {
                 state.page = 0;
                 "back"
             }
-            (1, 20) => "same",
+            (1, 20) => {
+                if state.same_opens_right {
+                    state.page = 2;
+                }
+                "same"
+            }
             (1, 30) if state.extra_left_action => "after",
             _ => return Err(RobotError::CommandFailed("Unexpected tap".into())),
         };
@@ -509,6 +518,7 @@ impl Robot for Fixture {
                 }
                 rows
             }
+            1 if s.same_opens_right => vec![node("Same state", "same", 20, ElementType::Button)],
             1 => {
                 let mut controls = vec![
                     node("Back", "back", 10, ElementType::Button),

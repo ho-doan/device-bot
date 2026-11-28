@@ -132,11 +132,12 @@ The Chrome driver and iOS WebView helper share DOM selection, tap, scroll, and
 edit scripts in [`server/web-dom/`](../web-dom/). Chrome embeds the scripts at
 build time, and release archives ship them alongside the WebView helper.
 
-`robot-ios-real` owns the `go-ios` command boundary, signed XCTest control,
-and the USB/Wi-Fi screen capture paths. It is independent of `robot-ios-sim`, whose
-`simctl` lifecycle and recording state have different failure modes. The
-simulator driver invokes the repository's XCTest UI-test runner for synthesized
-input and accessibility-tree reads. The project at
+`robot-ios-support` owns the XCTest command bridge, helper health probes, runner
+cache, and optional WebKit inspection shared by the two iOS drivers.
+`robot-ios-real` owns the `go-ios` command boundary, signed XCTest runner,
+and USB/Wi-Fi screen capture. `robot-ios-sim` owns the `simctl` lifecycle, recording
+state, and bundled XCTest UI-test runner for synthesized input and accessibility
+reads. The project at
 `crates/robot-ios-sim/xctest-runner` runs through `xcodebuild` and has no
 separately installed companion or client dependency.
 

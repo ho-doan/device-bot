@@ -14,10 +14,8 @@ use std::{
 use robot_core::{
     ElementQuery, Point, Robot, RobotError, UiElement, WebContext, apply_element_query,
 };
-use robot_ios_real::{
-    XCTestAgentBridge,
-    runner_cache::{RunnerCache, compatible, live_status},
-};
+pub use robot_ios_support::XCTestAgentBridge;
+use robot_ios_support::runner_cache::{RunnerCache, compatible, live_status};
 use serde_json::{Value, json};
 use tokio::{
     io::AsyncWriteExt,
@@ -88,12 +86,13 @@ impl IosSimulatorRobot {
         )
     }
 
+    /// Creates a simulator driver using an existing XCTest command bridge.
     pub fn with_xctest_runner_and_agent(
         xcrun_path: impl Into<String>,
         xcodebuild_path: impl Into<String>,
         xctest_project: impl Into<PathBuf>,
         artifact_dir: impl Into<PathBuf>,
-        simulator_agent: XCTestAgentBridge,
+        simulator_agent: impl Into<XCTestAgentBridge>,
         simulator_agent_host: impl Into<String>,
         simulator_agent_port: u16,
     ) -> Self {
@@ -102,7 +101,7 @@ impl IosSimulatorRobot {
             xcodebuild_path,
             xctest_project,
             artifact_dir,
-            Some(simulator_agent),
+            Some(simulator_agent.into()),
             simulator_agent_host,
             simulator_agent_port,
         )
@@ -769,7 +768,7 @@ impl IosSimulatorRobot {
             None => self.active_app(device_id).await?,
         };
         let elements =
-            robot_ios_real::webview::read_dom(device_id, &bundle_id, "sim", context).await?;
+            robot_ios_support::webview::read_dom(device_id, &bundle_id, "sim", context).await?;
         let scoped = ElementQuery {
             include_frames: true,
             ..query.clone()
@@ -789,7 +788,8 @@ impl IosSimulatorRobot {
             Some(bundle_id) => bundle_id.to_owned(),
             None => self.active_app(device_id).await?,
         };
-        robot_ios_real::webview::edit_dom(device_id, &bundle_id, "sim", context, action, text).await
+        robot_ios_support::webview::edit_dom(device_id, &bundle_id, "sim", context, action, text)
+            .await
     }
 }
 

@@ -8,6 +8,7 @@ members = [
     "crates/robot-flutter-bridge",
     "crates/robot-android",
     "crates/robot-chrome",
+    "crates/robot-ios-support",
     "crates/robot-ios-real",
     "crates/robot-ios-sim",
     "crates/robot-macos",

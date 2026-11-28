@@ -7,18 +7,17 @@
 mod live;
 mod quicktime_recording;
 mod signing_issue;
-pub mod webview;
 mod wifi_app;
 mod wifi_video;
 pub mod xctest_agent;
 pub mod xctest_robot;
 
+pub use robot_ios_support::{runner_cache, webview};
 pub use xctest_agent::XCTestAgentBridge;
 pub use xctest_robot::{IosXCTestRobot, XCTestAgentLauncher};
 
 pub mod connection;
 pub mod health;
-pub mod runner_cache;
 
 /// Finds the team ID belonging to the requested (or only) local Apple
 /// Development signing identity. Xcode still needs a valid login for that team

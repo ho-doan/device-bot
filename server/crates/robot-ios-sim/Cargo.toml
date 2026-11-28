@@ -10,7 +10,7 @@ async-trait.workspace = true
 libc.workspace = true
 robot-core = { path = "../robot-core" }
 robot-flutter-bridge = { path = "../robot-flutter-bridge" }
-robot-ios-real = { path = "../robot-ios-real" }
+robot-ios-support = { path = "../robot-ios-support" }
 robot-macos = { path = "../robot-macos" }
 serde.workspace = true
 serde_json.workspace = true

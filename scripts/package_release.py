@@ -90,7 +90,7 @@ def package(binary, target, version, output, qc=None, qc_web=None):
             raise ValueError('No tracked XCTest assets were found')
         # Optional DOM inspection has a pinned, separately installed Node runtime
         # dependency. Ship its setup contract and scripts in every native archive.
-        helper = ROOT / 'server/crates/robot-ios-real/webview-helper'
+        helper = ROOT / 'server/crates/robot-ios-support/webview-helper'
         dom_scripts = ROOT / 'server/web-dom'
         destination = stage / 'webview-helper'
         destination.mkdir()

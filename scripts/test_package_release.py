@@ -34,7 +34,7 @@ class NativeRelease(unittest.TestCase):
         if not node:
             self.skipTest('Node is not installed')
         for directory, names in [
-            ('server/crates/robot-ios-real/webview-helper', HELPER_FILES),
+            ('server/crates/robot-ios-support/webview-helper', HELPER_FILES),
             ('server/web-dom', DOM_SCRIPTS),
         ]:
             source = SCRIPTS.parent / directory
@@ -85,7 +85,7 @@ esac
         deploy.mkdir(exist_ok=True)
         (deploy / 'README.md').write_text('Production deployment guide\n')
         for directory, names in [
-            ('server/crates/robot-ios-real/webview-helper', HELPER_FILES),
+            ('server/crates/robot-ios-support/webview-helper', HELPER_FILES),
             ('server/web-dom', DOM_SCRIPTS),
         ]:
             path = self.repo / directory

@@ -11,7 +11,7 @@ use robot_android::AndroidRobot;
 use robot_chrome::ChromeRobot;
 use robot_core::RobotRegistry;
 use robot_ios_real::{IosXCTestRobot, XCTestAgentBridge, XCTestAgentLauncher};
-use robot_ios_sim::IosSimulatorRobot;
+use robot_ios_sim::{IosSimulatorRobot, XCTestAgentBridge as SimulatorXCTestAgentBridge};
 use robot_macos::MacosRobot;
 use robot_windows::WindowsRobot;
 use std::{net::SocketAddr, sync::Arc};
@@ -56,7 +56,7 @@ pub(super) async fn serve(listen_address: Option<SocketAddr>) -> std::io::Result
         .map_err(|error| {
             std::io::Error::new(std::io::ErrorKind::InvalidInput, error.to_string())
         })?;
-    let ios_sim_agent = XCTestAgentBridge::new(ios_sim_agent_token);
+    let ios_sim_agent = SimulatorXCTestAgentBridge::new(ios_sim_agent_token);
     let ios_sim_listener = tokio::net::TcpListener::bind(ios_sim_agent_address).await?;
     let ios_sim_agent_address = ios_sim_listener.local_addr()?;
     let ios_sim_agent_router = ios_sim_agent.router();

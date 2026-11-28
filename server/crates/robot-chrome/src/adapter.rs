@@ -124,8 +124,8 @@ impl Robot for ChromeRobot {
         let target = self.page(id).await?;
         let script = format!(
             "({})(document, {}, {}, {}, {})",
-            include_str!("../../robot-ios-real/webview-helper/dom-scroll.js"),
-            include_str!("../../robot-ios-real/webview-helper/dom-references.js"),
+            include_str!("../../../web-dom/dom-scroll.js"),
+            include_str!("../../../web-dom/dom-references.js"),
             serde_json::to_string(reference).unwrap(),
             dx,
             dy
@@ -148,8 +148,8 @@ impl Robot for ChromeRobot {
         let target = self.page(id).await?;
         let script = format!(
             "({})(document, {}, {})",
-            include_str!("../../robot-ios-real/webview-helper/dom-tap.js"),
-            include_str!("../../robot-ios-real/webview-helper/dom-references.js"),
+            include_str!("../../../web-dom/dom-tap.js"),
+            include_str!("../../../web-dom/dom-references.js"),
             serde_json::to_string(reference).unwrap()
         );
         self.eval_in_context(&target, context, &script).await
@@ -757,8 +757,8 @@ impl Robot for ChromeRobot {
         let target = self.page(device_id).await?;
         let script = format!(
             "({})(document, {}, {}, \"type\", {})",
-            include_str!("../../robot-ios-real/webview-helper/dom-edit.js"),
-            include_str!("../../robot-ios-real/webview-helper/dom-references.js"),
+            include_str!("../../../web-dom/dom-edit.js"),
+            include_str!("../../../web-dom/dom-references.js"),
             serde_json::to_string(&context.element_ref).unwrap(),
             serde_json::to_string(text).unwrap()
         );
@@ -777,8 +777,8 @@ impl Robot for ChromeRobot {
         let target = self.page(device_id).await?;
         let script = format!(
             "({})(document, {}, {}, \"clear\", \"\")",
-            include_str!("../../robot-ios-real/webview-helper/dom-edit.js"),
-            include_str!("../../robot-ios-real/webview-helper/dom-references.js"),
+            include_str!("../../../web-dom/dom-edit.js"),
+            include_str!("../../../web-dom/dom-references.js"),
             serde_json::to_string(&context.element_ref).unwrap()
         );
         self.eval_in_context(&target, context, &script).await

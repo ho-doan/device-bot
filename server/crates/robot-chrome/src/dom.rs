@@ -235,7 +235,7 @@ impl ChromeRobot {
         }
         let expression = format!(
             "(async () => {{ const deviceBotReferences = {}; const elements = await ({}); return {{elements, truncated: elements.length >= 500}}; }})()",
-            include_str!("../../robot-ios-real/webview-helper/dom-references.js"),
+            include_str!("../../../web-dom/dom-references.js"),
             include_str!("dom-elements.js")
         );
         let mut collected = Vec::new();

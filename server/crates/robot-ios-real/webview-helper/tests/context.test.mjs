@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, symlinkSync, rmSync } from 'node:fs';
+import { mkdtempSync, symlinkSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -100,12 +100,4 @@ test('page choice is ambiguous until an explicit page selector resolves it',()=>
   const pages=[{url:'one',title:'Page',id:'1.1'},{url:'two',title:'Page',id:'1.2'}];
   assert.equal(choosePage(pages,{}).code,'ambiguous');
   assert.equal(choosePage(pages,{pageUrl:'two'}).id,'1.2');
-});
-
-test('Chrome rejects scaled ancestors instead of returning unsafe offsets',()=>{
-  const script=readFileSync(new URL('../../../robot-chrome/src/frame-owners.js',import.meta.url),'utf8');
-  const parent={};
-  const frame={id:'frame',src:'https://fixture/',parentElement:parent,getAttribute:()=>null,getBoundingClientRect:()=>({left:0,top:0,right:400,bottom:200})};
-  const result=runInNewContext(script,{document:{querySelectorAll:()=>[frame]},getComputedStyle:node=>({transform:node===parent?'matrix(2, 0, 0, 2, 0, 0)':'none'})});
-  assert.equal(result[0].unsupported,true);
 });

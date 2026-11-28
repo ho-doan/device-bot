@@ -378,7 +378,7 @@ impl ChromeRobot {
         let script = format!(
             "({})(document, {}, {}, {})",
             include_str!("dom-pointer-point.js"),
-            include_str!("../../robot-ios-real/webview-helper/dom-references.js"),
+            include_str!("../../../web-dom/dom-references.js"),
             serde_json::to_string(reference).unwrap(),
             json!(fractions),
         );

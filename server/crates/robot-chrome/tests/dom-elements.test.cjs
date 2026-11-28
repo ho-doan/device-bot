@@ -131,3 +131,20 @@ test('closed dialog controls and CSS-hidden elements are absent from snapshots',
     style: { display: 'none', visibility: 'visible' },
   }), undefined);
 });
+
+test('Chrome rejects scaled ancestors instead of returning unsafe offsets', () => {
+  const script = readFileSync(`${__dirname}/../src/frame-owners.js`, 'utf8');
+  const parent = {};
+  const frame = {
+    id: 'frame',
+    src: 'https://fixture/',
+    parentElement: parent,
+    getAttribute: () => null,
+    getBoundingClientRect: () => ({ left: 0, top: 0, right: 400, bottom: 200 }),
+  };
+  const result = runInNewContext(script, {
+    document: { querySelectorAll: () => [frame] },
+    getComputedStyle: node => ({ transform: node === parent ? 'matrix(2, 0, 0, 2, 0, 0)' : 'none' }),
+  });
+  assert.equal(result[0].unsupported, true);
+});

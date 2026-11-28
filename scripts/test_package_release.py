@@ -24,16 +24,22 @@ spec = importlib.util.spec_from_file_location('package_release', SCRIPTS / 'pack
 release = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
 
+HELPER_FILES = ('webview.mjs', 'package.json', 'package-lock.json', 'README.md')
+DOM_SCRIPTS = ('dom-references.js', 'dom-tap.js', 'dom-scroll.js', 'dom-edit.js')
+
 
 class NativeRelease(unittest.TestCase):
     def test_extracted_real_webview_helper_reports_missing_dependencies(self):
         node = shutil.which('node')
         if not node:
             self.skipTest('Node is not installed')
-        source = SCRIPTS.parent / 'server/crates/robot-ios-real/webview-helper'
-        helper = self.repo / 'server/crates/robot-ios-real/webview-helper'
-        for path in helper.iterdir():
-            shutil.copy2(source / path.name, path)
+        for directory, names in [
+            ('server/crates/robot-ios-real/webview-helper', HELPER_FILES),
+            ('server/web-dom', DOM_SCRIPTS),
+        ]:
+            source = SCRIPTS.parent / directory
+            for name in names:
+                shutil.copy2(source / name, self.repo / directory / name)
         archive = self.package()
         extracted = self.root / 'extracted'
         with tarfile.open(archive) as bundle:
@@ -78,10 +84,14 @@ esac
         deploy = self.repo / 'server/crates/robot-report/deploy'
         deploy.mkdir(exist_ok=True)
         (deploy / 'README.md').write_text('Production deployment guide\n')
-        helper = self.repo / 'server/crates/robot-ios-real/webview-helper'
-        helper.mkdir(parents=True, exist_ok=True)
-        for name in ('webview.mjs', 'dom-references.js', 'dom-tap.js', 'dom-scroll.js', 'dom-edit.js', 'package.json', 'package-lock.json', 'README.md'):
-            (helper / name).write_text('helper fixture\n')
+        for directory, names in [
+            ('server/crates/robot-ios-real/webview-helper', HELPER_FILES),
+            ('server/web-dom', DOM_SCRIPTS),
+        ]:
+            path = self.repo / directory
+            path.mkdir(parents=True, exist_ok=True)
+            for name in names:
+                (path / name).write_text('helper fixture\n')
 
     def package(self, target='aarch64-apple-darwin', qc=None, qc_web=None):
         suffix = '.exe' if 'windows' in target else ''
@@ -106,7 +116,7 @@ esac
             self.assertIn('qc-web/index.html', names)
             self.assertIn('qc-web/flutter_bootstrap.js', names)
             self.assertIn('qc-web/main.dart.js', names)
-            for name in ('webview.mjs', 'dom-references.js', 'dom-tap.js', 'dom-scroll.js', 'dom-edit.js', 'package.json', 'package-lock.json', 'README.md'):
+            for name in (*HELPER_FILES, *DOM_SCRIPTS):
                 self.assertIn('webview-helper/' + name, names)
         (web / 'flutter_bootstrap.js').unlink()
         with self.assertRaisesRegex(ValueError, 'Missing QC web build'):

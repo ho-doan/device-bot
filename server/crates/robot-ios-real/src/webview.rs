@@ -269,15 +269,20 @@ process.stdin.on('end', () => {
         let dir =
             std::env::temp_dir().join(format!("device-bot-helper-missing-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("webview-helper");
+        let source = Path::new(env!("CARGO_MANIFEST_DIR"));
+        std::fs::copy(
+            source.join("webview-helper/webview.mjs"),
+            dir.join("webview.mjs"),
+        )
+        .unwrap();
+        let scripts = source.join("../../web-dom");
         for name in [
-            "webview.mjs",
             "dom-references.js",
             "dom-tap.js",
             "dom-scroll.js",
             "dom-edit.js",
         ] {
-            std::fs::copy(source.join(name), dir.join(name)).unwrap();
+            std::fs::copy(scripts.join(name), dir.join(name)).unwrap();
         }
         let script = dir.join("webview.mjs");
         let error = exchange(

@@ -128,6 +128,10 @@ Each platform crate depends on `robot-core` and owns its external process
 commands, output parsers, and driver-specific tests. Tool-to-driver adaptation
 belongs in the server handler module for each tool family.
 
+The Chrome driver and iOS WebView helper share DOM selection, tap, scroll, and
+edit scripts in [`server/web-dom/`](../web-dom/). Chrome embeds the scripts at
+build time, and release archives ship them alongside the WebView helper.
+
 `robot-ios-real` owns the `go-ios` command boundary, signed XCTest control,
 and the USB/Wi-Fi screen capture paths. It is independent of `robot-ios-sim`, whose
 `simctl` lifecycle and recording state have different failure modes. The

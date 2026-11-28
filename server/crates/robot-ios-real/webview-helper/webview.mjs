@@ -1,11 +1,18 @@
 import { createInterface } from "node:readline";
-import { readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-const referencesScript = readFileSync(new URL('./dom-references.js', import.meta.url), 'utf8');
-const tapScript = readFileSync(new URL('./dom-tap.js', import.meta.url), 'utf8');
-const editFieldScript = readFileSync(new URL('./dom-edit.js', import.meta.url), 'utf8');
-const scrollScript = readFileSync(new URL('./dom-scroll.js', import.meta.url), 'utf8');
+const referencesScript = readDomScript("dom-references.js");
+const tapScript = readDomScript("dom-tap.js");
+const editFieldScript = readDomScript("dom-edit.js");
+const scrollScript = readDomScript("dom-scroll.js");
+
+function readDomScript(name) {
+  // Released helpers keep the scripts beside the entry point.
+  const bundled = new URL(name, import.meta.url);
+  const source = new URL(`../../../web-dom/${name}`, import.meta.url);
+  return readFileSync(existsSync(bundled) ? bundled : source, "utf8");
+}
 
 async function main() {
 const input = createInterface({ input: process.stdin });

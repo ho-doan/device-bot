@@ -193,6 +193,9 @@ device-bot run path/to/scenario.yaml
 
 ## Give an agent the target source when it exists
 
+See the [Orbit source AST study](ui-map-source-ast-research.md) for measured
+iOS Simulator timings and an approach to source-guided exploration.
+
 Share the target checkout or relevant route definitions and navigation
 handlers with the agent through its normal workspace access. No app code
 needs to reside in Device Bot and the MCP service does not open paths in a

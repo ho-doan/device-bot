@@ -60,7 +60,8 @@ pub(super) async fn serve(listen_address: Option<SocketAddr>) -> std::io::Result
     let ios_sim_agent = SimulatorXCTestAgentBridge::new(ios_sim_agent_token);
     let ios_sim_listener = tokio::net::TcpListener::bind(ios_sim_agent_address).await?;
     let ios_sim_agent_address = ios_sim_listener.local_addr()?;
-    let ios_sim_agent_router = ios_sim_agent.router();
+    let ios_sim_agent_router =
+        ios_sim_agent.router_with_poll_wait(std::time::Duration::from_secs(2));
     tokio::spawn(async move {
         if let Err(error) = axum::serve(ios_sim_listener, ios_sim_agent_router).await {
             eprintln!("iOS Simulator XCTest agent bridge stopped: {error}");

@@ -15,7 +15,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tokio::sync::{Mutex, oneshot};
+use tokio::sync::{Mutex, Notify, oneshot};
 use uuid::Uuid;
 
 use robot_core::RobotError;
@@ -30,6 +30,7 @@ pub struct XCTestAgentBridge {
 struct StateData {
     token: Option<String>,
     commands: Mutex<VecDeque<AgentCommand>>,
+    command_queued: Notify,
     waiters: Mutex<HashMap<String, oneshot::Sender<AgentResult>>>,
     last_authenticated_request: Mutex<Option<std::time::Instant>>,
 }
@@ -63,6 +64,7 @@ impl XCTestAgentBridge {
             state: Arc::new(StateData {
                 token: token.filter(|value| !value.is_empty()),
                 commands: Mutex::new(VecDeque::new()),
+                command_queued: Notify::new(),
                 waiters: Mutex::new(HashMap::new()),
                 last_authenticated_request: Mutex::new(None),
             }),
@@ -70,9 +72,17 @@ impl XCTestAgentBridge {
     }
 
     pub fn router(&self) -> Router {
+        self.router_with_poll_wait(Duration::ZERO)
+    }
+
+    /// Hold an idle command poll until a command arrives or the wait expires.
+    pub fn router_with_poll_wait(&self, poll_wait: Duration) -> Router {
         Router::new()
             .route("/health", get(health))
-            .route("/next", get(next))
+            .route(
+                "/next",
+                get(move |state, identity, headers| next(state, identity, headers, poll_wait)),
+            )
             .route("/result", post(result))
             .with_state(Arc::clone(&self.state))
     }
@@ -115,6 +125,7 @@ impl XCTestAgentBridge {
             device_id,
             delivery_session_id: None,
         });
+        self.state.command_queued.notify_waiters();
 
         let result = tokio::time::timeout(timeout, receiver).await;
         if result.is_err() {
@@ -222,6 +233,7 @@ async fn next(
     State(state): State<Arc<StateData>>,
     Query(identity): Query<AgentIdentity>,
     headers: HeaderMap,
+    poll_wait: Duration,
 ) -> Response {
     if !authorized(&headers, &state) {
         return StatusCode::UNAUTHORIZED.into_response();
@@ -236,6 +248,39 @@ async fn next(
         Err(_) => return StatusCode::BAD_REQUEST.into_response(),
     };
     *state.last_authenticated_request.lock().await = Some(std::time::Instant::now());
+    let deadline = tokio::time::Instant::now() + poll_wait;
+    let command = loop {
+        // Subscribe before checking the queue so an enqueue between the
+        // empty check and the await wakes this poll.
+        let queued = state.command_queued.notified();
+        if let Some(command) = take_command(&state, identity.device_id.as_deref(), session).await {
+            break Some(command);
+        }
+        if poll_wait.is_zero() || tokio::time::timeout_at(deadline, queued).await.is_err() {
+            break None;
+        }
+    };
+    let mut response = match command {
+        Some(command) => Json(command).into_response(),
+        None => StatusCode::NO_CONTENT.into_response(),
+    };
+    if session.is_some() {
+        runner_http_response(response)
+    } else {
+        if !poll_wait.is_zero() {
+            response
+                .headers_mut()
+                .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+        }
+        response
+    }
+}
+
+async fn take_command(
+    state: &StateData,
+    device_id: Option<&str>,
+    session: Option<Uuid>,
+) -> Option<AgentCommand> {
     let mut commands = state.commands.lock().await;
     {
         // A caller can time out or cancel while waiting on dispatch. Do not
@@ -245,10 +290,10 @@ async fn next(
         commands.retain(|command| waiters.contains_key(&command.id));
     }
     let index = commands.iter().position(|command| {
-        (command.device_id.is_none() || command.device_id == identity.device_id)
+        (command.device_id.is_none() || command.device_id.as_deref() == device_id)
             && (command.delivery_session_id.is_none() || command.delivery_session_id == session)
     });
-    let command = index.and_then(|index| {
+    index.and_then(|index| {
         if let Some(session) = session {
             let command = commands.get_mut(index)?;
             command.delivery_session_id = Some(session);
@@ -257,16 +302,7 @@ async fn next(
             // Older simulator and runner clients still use destructive polling.
             commands.remove(index)
         }
-    });
-    let response = match command {
-        Some(command) => Json(command).into_response(),
-        None => StatusCode::NO_CONTENT.into_response(),
-    };
-    if session.is_some() {
-        runner_http_response(response)
-    } else {
-        response
-    }
+    })
 }
 
 fn runner_http_response(mut response: Response) -> Response {
@@ -426,6 +462,91 @@ mod tests {
             })
             .unwrap();
         assert_eq!(waiting.await.unwrap(), serde_json::json!({ "ready": true }));
+    }
+
+    #[tokio::test]
+    async fn idle_simulator_poll_delivers_a_new_command_on_the_same_request() {
+        use axum::{body::Body, http::Request};
+        use tower::ServiceExt;
+
+        let bridge = XCTestAgentBridge::new(None);
+        let router = bridge.router_with_poll_wait(Duration::from_secs(2));
+        let poll = router.clone().oneshot(
+            Request::builder()
+                .uri("/next?deviceId=sim")
+                .body(Body::empty())
+                .unwrap(),
+        );
+        tokio::pin!(poll);
+        tokio::select! {
+            biased;
+            _ = &mut poll => panic!("idle poll returned before any command was queued"),
+            _ = tokio::task::yield_now() => {}
+        }
+
+        let sender = bridge.clone();
+        let waiting = tokio::spawn(async move {
+            sender
+                .dispatch_for("sim", "dump", Value::Null, Duration::from_secs(2))
+                .await
+        });
+        let response = tokio::time::timeout(Duration::from_secs(1), poll)
+            .await
+            .expect("queued command should wake the idle poll")
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+        let command: Value = serde_json::from_slice(
+            &axum::body::to_bytes(response.into_body(), 1024)
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(command["method"], "dump");
+        assert_eq!(command["deviceId"], "sim");
+        let response = router
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/result")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        serde_json::json!({"id": command["id"], "ok": true}).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+        assert!(waiting.await.unwrap().is_ok());
+    }
+
+    #[tokio::test]
+    async fn idle_simulator_poll_expires_without_consuming_another_devices_command() {
+        use axum::{body::Body, http::Request};
+        use tower::ServiceExt;
+
+        let bridge = XCTestAgentBridge::new(None);
+        let sender = bridge.clone();
+        let waiting = tokio::spawn(async move {
+            sender
+                .dispatch_for("other", "tap", Value::Null, Duration::from_secs(2))
+                .await
+        });
+        tokio::task::yield_now().await;
+        let response = bridge
+            .router_with_poll_wait(Duration::from_millis(20))
+            .oneshot(
+                Request::builder()
+                    .uri("/next?deviceId=sim")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+        assert_eq!(bridge.state.commands.lock().await.len(), 1);
+        waiting.abort();
     }
 
     #[tokio::test]

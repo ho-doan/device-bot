@@ -120,6 +120,7 @@ pub(super) fn discovered_lan_hosts() -> std::io::Result<Vec<String>> {
 
 pub(super) struct ServerConfig {
     pub adb_path: String,
+    pub android_ui_tree_helper: bool,
     pub xcrun_path: String,
     pub artifact_dir: String,
     pub ios_agent_address: SocketAddr,
@@ -163,6 +164,8 @@ impl ServerConfig {
         })?;
         Ok(Self {
             adb_path,
+            android_ui_tree_helper: std::env::var("DEVICE_BOT_ANDROID_UI_HELPER").as_deref()
+                == Ok("1"),
             xcrun_path,
             artifact_dir,
             ios_agent_address,

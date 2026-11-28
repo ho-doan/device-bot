@@ -19,6 +19,7 @@ use std::{net::SocketAddr, sync::Arc};
 pub(super) async fn serve(listen_address: Option<SocketAddr>) -> std::io::Result<()> {
     let ServerConfig {
         adb_path,
+        android_ui_tree_helper,
         xcrun_path,
         artifact_dir,
         ios_agent_address,
@@ -71,8 +72,13 @@ pub(super) async fn serve(listen_address: Option<SocketAddr>) -> std::io::Result
     if let Some(launcher) = ios_agent_launcher {
         real_ios = real_ios.with_agent_launcher(launcher);
     }
+    let mut android = AndroidRobot::new(adb_path, artifact_dir.clone());
+    if android_ui_tree_helper {
+        android = android.with_ui_tree_helper();
+    }
+    let android = Arc::new(android);
     let drivers: Vec<Arc<dyn robot_core::Robot>> = vec![
-        Arc::new(AndroidRobot::new(adb_path, artifact_dir.clone())),
+        android.clone(),
         Arc::new(ChromeRobot::from_env()),
         Arc::new(real_ios),
         Arc::new(IosSimulatorRobot::with_xctest_runner_and_agent(
@@ -88,7 +94,7 @@ pub(super) async fn serve(listen_address: Option<SocketAddr>) -> std::io::Result
         Arc::new(WindowsRobot::from_env()),
     ];
     let robot = Arc::new(RobotRegistry::new(drivers));
-    match listen_address {
+    let result = match listen_address {
         None => device_bot::stdio::serve(Server::new(robot)).await,
         Some(address) => {
             let listener = tokio::net::TcpListener::bind(address).await?;
@@ -141,7 +147,9 @@ pub(super) async fn serve(listen_address: Option<SocketAddr>) -> std::io::Result
             }
             result
         }
-    }
+    };
+    android.close_ui_tree_helpers().await;
+    result
 }
 
 async fn shutdown_signal() {

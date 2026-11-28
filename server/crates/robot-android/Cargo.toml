@@ -11,5 +11,7 @@ robot-core = { path = "../robot-core" }
 robot-flutter-bridge = { path = "../robot-flutter-bridge" }
 quick-xml = "0.39.1"
 serde_json.workspace = true
+tempfile = "3.27.0"
 tokio.workspace = true
 url = "2.5.8"
+uuid.workspace = true

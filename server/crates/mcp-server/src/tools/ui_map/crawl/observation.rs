@@ -289,7 +289,7 @@ impl Engine<'_> {
     ) -> Result<Observation, String> {
         tokio::time::sleep(Duration::from_millis(self.options.delay())).await;
         let ready_by = Instant::now() + Duration::from_secs(10);
-        let mut remaining = 3;
+        let mut remaining = 3u8;
         loop {
             self.check()?;
             match self.observe().await {
@@ -302,11 +302,18 @@ impl Engine<'_> {
                     }
                     tokio::time::sleep(Duration::from_millis(140)).await;
                 }
-                Ok(here) if accepted.contains(&here.fingerprint) || remaining == 0 => {
+                Ok(here)
+                    if accepted.contains(&here.fingerprint)
+                        || Instant::now() >= ready_by
+                        || (!self.scope.is_android() && remaining == 0) =>
+                {
                     return Ok(here);
                 }
                 Ok(_) => {
-                    remaining -= 1;
+                    // Fast Android snapshots can all arrive while the relaunched
+                    // app is still drawing. Give the known screen the full
+                    // readiness interval instead of counting those snapshots.
+                    remaining = remaining.saturating_sub(1);
                     tokio::time::sleep(Duration::from_millis(140)).await;
                 }
                 Err(error) if Instant::now() >= ready_by => {

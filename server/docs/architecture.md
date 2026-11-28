@@ -128,6 +128,12 @@ Each platform crate depends on `robot-core` and owns its external process
 commands, output parsers, and driver-specific tests. Tool-to-driver adaptation
 belongs in the server handler module for each tool family.
 
+`robot-android` serializes native tree access by ADB serial. Its optional
+instrumentation helper is shared by the backend's MCP and admin clients.
+The driver parses helper XML through the same native element boundary as
+ADB dump and releases the helper before falling back. Capability checks
+query the running source without installing or starting instrumentation.
+
 The Chrome driver and iOS WebView helper share DOM selection, tap, scroll, and
 edit scripts in [`server/web-dom/`](../web-dom/). Chrome embeds the scripts at
 build time, and release archives ship them alongside the WebView helper.

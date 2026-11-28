@@ -35,7 +35,6 @@ impl<R: CommandRunner> Robot for AndroidRobot<R> {
             report.capabilities.elements = blocked.clone();
             report.capabilities.screen_recording = blocked;
         } else {
-            // Query the live hierarchy through stdout: no file on the device is created.
             let command = |args: Vec<String>| async move {
                 tokio::time::timeout(std::time::Duration::from_secs(8), self.run_adb(&args))
                     .await
@@ -55,20 +54,25 @@ impl<R: CommandRunner> Robot for AndroidRobot<R> {
             let mut recording_args = prefix();
             recording_args.extend(["shell", "command", "-v", "screenrecord"].map(str::to_owned));
             let hierarchy_probe = async {
-                let gate = {
-                    let mut gates = self.tree_dump_locks.lock().await;
-                    gates.entry(id.to_owned()).or_default().clone()
-                };
-                let Ok(_guard) =
-                    tokio::time::timeout(std::time::Duration::from_secs(8), gate.lock()).await
+                let tree = self.ui_tree(id).await;
+                let Ok(mut tree) =
+                    tokio::time::timeout(std::time::Duration::from_secs(8), tree.lock()).await
                 else {
-                    return None;
+                    return false;
                 };
-                command(hierarchy_args).await
+                match tokio::time::timeout(std::time::Duration::from_secs(8), tree.elements(None))
+                    .await
+                {
+                    Ok(Ok(Some(_))) => true,
+                    Ok(Ok(None)) => command(hierarchy_args).await.is_some_and(|out| {
+                        String::from_utf8_lossy(&out.stdout).contains("<hierarchy")
+                    }),
+                    _ => false,
+                }
             };
             let mut setsid_args = prefix();
             setsid_args.extend(["shell", "command", "-v", "setsid"].map(str::to_owned));
-            let (hierarchy, input, launch, screenshot, recording, setsid) = tokio::join!(
+            let (hierarchy_ok, input, launch, screenshot, recording, setsid) = tokio::join!(
                 hierarchy_probe,
                 command(input_args),
                 command(launch_args),
@@ -76,9 +80,6 @@ impl<R: CommandRunner> Robot for AndroidRobot<R> {
                 command(recording_args),
                 command(setsid_args)
             );
-            let hierarchy_ok = hierarchy
-                .as_ref()
-                .is_some_and(|out| String::from_utf8_lossy(&out.stdout).contains("<hierarchy"));
             let input_ok = input.as_ref().is_some_and(|out| !out.stdout.is_empty());
             report.capabilities.elements = android_probe_readiness(
                 hierarchy_ok,
@@ -675,14 +676,14 @@ impl<R: CommandRunner> Robot for AndroidRobot<R> {
 
     async fn list_elements(&self, device_id: &str) -> Result<Vec<UiElement>, RobotError> {
         ensure_device_id(device_id)?;
-        // Android allows one UiAutomation service per device. QC Live and flow
-        // replay share this driver (including clones), so serialize the entire
-        // dump/read/cleanup here rather than only gating the live HTTP route.
-        let gate = {
-            let mut gates = self.tree_dump_locks.lock().await;
-            gates.entry(device_id.to_owned()).or_default().clone()
-        };
-        let _guard = gate.lock().await;
+        // UI Map, QC Live, and flows share one UiAutomation owner per serial.
+        let tree = self.ui_tree(device_id).await;
+        let mut tree = tree.lock().await;
+        let start_on = (self.ui_tree_helper && !self.ui_tree_shutdown.load(Ordering::Acquire))
+            .then_some((self.adb_path(), device_id));
+        if let Some(elements) = tree.elements(start_on).await? {
+            return Ok(elements);
+        }
         let sequence = TREE_DUMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
         let remote_path = format!("/sdcard/mobile-mcp-{sequence}.xml");
         self.run_adb(&[

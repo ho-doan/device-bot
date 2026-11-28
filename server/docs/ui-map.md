@@ -74,6 +74,11 @@ driver. It visits newly observed states, deduplicates signatures, verifies
 the route back to each branch before continuing, and bounds depth, screens,
 actions and runtime. At a fresh web or scoped mobile entry, the crawler gives
 controls time to appear and reports partial coverage if the inventory stays empty.
+With `allButtons`, the crawler tries controls without a successful action
+first. Among screens with such controls, it prefers the current screen or a
+short verified route. Repeated selectors stay queued for later attempts.
+Scans using only explicit selectors and scans that enable `expandSelectionStates`
+use breadth-first order.
 On web, scoped mobile and opted-in macOS fixtures, it tries short
 routes through previously observed transitions and verifies each state. When web cannot restore a
 branch, it restarts from the initial URL in a fresh document. It stops on an

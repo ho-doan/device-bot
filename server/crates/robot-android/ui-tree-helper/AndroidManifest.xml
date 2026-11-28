@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.devicebot.uitree.v1"
+    android:versionCode="1"
+    android:versionName="1">
+    <uses-sdk android:minSdkVersion="34" android:targetSdkVersion="34" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:allowBackup="false" android:label="Device Bot UI tree helper" />
+    <instrumentation android:name=".TreeInstrumentation"
+        android:targetPackage="io.devicebot.uitree.v1" />
+</manifest>

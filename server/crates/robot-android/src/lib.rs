@@ -8,7 +8,7 @@ use std::{
     path::PathBuf,
     sync::{
         Arc,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
 };
 
@@ -24,6 +24,7 @@ use url::Url;
 mod adapter;
 mod command;
 mod protocol;
+mod ui_tree;
 
 use command::helper_command;
 pub use command::{CommandOutput, CommandRunner, TokioCommandRunner};
@@ -59,7 +60,9 @@ pub struct AndroidRobot<R = TokioCommandRunner> {
     boot_lock: Arc<Mutex<()>>,
     artifact_dir: PathBuf,
     recordings: Arc<Mutex<HashMap<String, ActiveRecording>>>,
-    tree_dump_locks: Arc<Mutex<HashMap<String, Arc<Mutex<()>>>>>,
+    ui_tree_helper: bool,
+    ui_tree_shutdown: Arc<AtomicBool>,
+    ui_trees: Arc<Mutex<HashMap<String, Arc<Mutex<ui_tree::UiTree>>>>>,
     runner: R,
     video_controls: Arc<video::Controls>,
 }
@@ -67,6 +70,21 @@ pub struct AndroidRobot<R = TokioCommandRunner> {
 impl AndroidRobot<TokioCommandRunner> {
     pub fn new(adb_path: impl Into<String>, artifact_dir: impl Into<PathBuf>) -> Self {
         Self::with_runner_and_artifact_dir(adb_path, artifact_dir, TokioCommandRunner)
+    }
+
+    /// Use the bundled instrumentation for Android UI tree reads on API 34 and later.
+    pub fn with_ui_tree_helper(mut self) -> Self {
+        self.ui_tree_helper = true;
+        self
+    }
+
+    /// Release this backend's shared Android UI tree sessions at server shutdown.
+    pub async fn close_ui_tree_helpers(&self) {
+        self.ui_tree_shutdown.store(true, Ordering::Release);
+        let trees: Vec<_> = self.ui_trees.lock().await.values().cloned().collect();
+        for tree in trees {
+            tree.lock().await.close().await;
+        }
     }
 }
 
@@ -87,7 +105,9 @@ impl<R> AndroidRobot<R> {
             boot_lock: Arc::default(),
             artifact_dir: artifact_dir.into(),
             recordings: Arc::default(),
-            tree_dump_locks: Arc::default(),
+            ui_tree_helper: false,
+            ui_tree_shutdown: Arc::default(),
+            ui_trees: Arc::default(),
             runner,
             video_controls: Arc::default(),
         }
@@ -100,6 +120,11 @@ impl<R> AndroidRobot<R> {
     pub fn with_emulator_path(mut self, path: impl Into<String>) -> Self {
         self.emulator_path = path.into();
         self
+    }
+
+    async fn ui_tree(&self, serial: &str) -> Arc<Mutex<ui_tree::UiTree>> {
+        let mut trees = self.ui_trees.lock().await;
+        Arc::clone(trees.entry(serial.to_owned()).or_default())
     }
 
     fn next_recording(&self, device_id: &str) -> ActiveRecording {

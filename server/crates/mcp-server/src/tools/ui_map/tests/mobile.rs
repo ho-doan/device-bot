@@ -126,6 +126,7 @@ async fn android_skips_an_unrestorable_branch_and_reuses_a_known_sibling_route()
         android: true,
         left_no_longer_reproducible: true,
         delay_android_foreground_on_launch: true,
+        empty_trees_after_launch: 6,
         ..Default::default()
     })));
     let robot: Arc<dyn Robot> = fixture.clone();
@@ -144,6 +145,11 @@ async fn android_skips_an_unrestorable_branch_and_reuses_a_known_sibling_route()
     assert_eq!(map.transitions.len(), 3);
     assert_eq!(fixture.0.lock().unwrap().resets, 2);
     assert!(map.notes.iter().any(|note| note.starts_with("s2:")));
+    assert!(
+        map.notes
+            .iter()
+            .all(|note| !note.contains("Cannot restore the entry screen safely"))
+    );
     assert!(
         map.screens[1]
             .controls

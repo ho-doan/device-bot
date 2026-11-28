@@ -60,6 +60,7 @@ struct FixtureState {
     ios: bool,
     left_no_longer_reproducible: bool,
     delay_android_foreground_on_launch: bool,
+    empty_trees_after_launch: usize,
     foreground_reads_until_ready: u8,
     disconnect_on_tap: Option<&'static str>,
     extra_left_action: bool,
@@ -108,6 +109,7 @@ impl Fixture {
         if state.delay_android_foreground_on_launch {
             state.foreground_reads_until_ready = 2;
         }
+        state.empty_queries = state.empty_queries.max(state.empty_trees_after_launch);
         state.resets += 1;
     }
 }

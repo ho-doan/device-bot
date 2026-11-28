@@ -158,6 +158,27 @@ and use the resulting `emulator-*` ADB ID for app/UI tools. Running AVDs are
 merged with their ADB entries. Startup logs are saved to `artifacts/emulator-<name>.log`.
 iOS Simulators that are shut down also have **Start** in QC.
 
+### Android UI tree helper
+
+Start the backend with `DEVICE_BOT_ANDROID_UI_HELPER=1` to use the bundled
+instrumentation on Android 14 or later (API 34+).
+
+```bash
+DEVICE_BOT_ANDROID_UI_HELPER=1 device-bot mcp
+```
+
+The first tree read installs the helper APK on the selected device and starts
+one helper per ADB serial. UI Map, flow replay and Live share that helper.
+It reads the active accessibility tree without the stock dumper's fixed idle
+wait. Devices with unsupported APIs or unavailable helpers use the ADB
+`uiautomator dump` path. Use one opted-in backend per device and close it
+before starting another Android instrumentation tool.
+
+Backend shutdown closes the helper process and its ADB forward. The installed
+APK is reused on later starts. The backend verifies that the installed APK
+matches the bundled artifact before running it. See the
+[helper source and build instructions](crates/robot-android/ui-tree-helper/README.md).
+
 ## iOS health checks
 
 Check an existing Simulator or physical iPhone session without starting the MCP

@@ -1915,8 +1915,10 @@ dependencies = [
  "robot-core",
  "robot-flutter-bridge",
  "serde_json",
+ "tempfile",
  "tokio",
  "url",
+ "uuid",
 ]
 
 [[package]]

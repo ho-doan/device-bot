@@ -81,6 +81,12 @@ impl TestProxy {
         self.addr
     }
 
+    pub(super) async fn close(mut self) {
+        self.stop.send_replace(true);
+        self.server.abort();
+        let _ = (&mut self.server).await;
+    }
+
     pub(super) fn state(&self) -> WebFaultState {
         self.state.policy.lock().unwrap().active.clone()
     }
@@ -686,12 +692,8 @@ mod tests {
         );
         assert!(robot.restart_device("chrome:browser").await.is_err());
         robot.close_session().await.unwrap();
-        timeout(Duration::from_secs(2), async {
-            while TcpStream::connect(address).await.is_ok() {
-                sleep(Duration::from_millis(10)).await;
-            }
-        })
-        .await
-        .unwrap();
+        // Rebinding verifies release without relying on OS TCP refusal delays.
+        let _listener = std::net::TcpListener::bind(address)
+            .expect("closing the Chrome session must release the proxy listener");
     }
 }

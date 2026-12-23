@@ -305,7 +305,9 @@ impl Robot for ChromeRobot {
                 }
             }
         }
-        self.test_proxy.lock().await.take();
+        if let Some(proxy) = self.test_proxy.lock().await.take() {
+            proxy.close().await;
+        }
         first.map_or(Ok(()), Err)
     }
 

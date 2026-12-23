@@ -317,7 +317,7 @@ async fn download(guard: &mut Recorder, id: String) -> mcp::Result<()> {
         }
         output.flush().await.map_err(|_| "cannot flush recording")?;
         drop(output);
-        robot_flow::video_validation::validate_video(&temporary, guard.ffmpeg.as_deref(), Duration::from_secs(120)).await.map_err(|_| "desktop recording video validation failed")?;
+        robot_flow::video_validation::validate_video(&temporary, guard.ffmpeg.as_deref(), Duration::from_secs(120)).await.map_err(|error| format!("desktop recording video validation failed: {error}"))?;
         tokio::fs::rename(&temporary, guard.directory.join("project-video.mp4")).await.map_err(|_| "cannot publish project video")?;
         Ok(())
     }.await;

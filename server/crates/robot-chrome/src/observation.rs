@@ -293,7 +293,7 @@ impl ChromeRobot {
     }
     pub(super) async fn end_observer(&self, device: &str, id: &str) -> Result<(), RobotError> {
         let mut observers = self.observers.lock().await;
-        if !observers.get(id).is_some_and(|o| o.page == device) {
+        if observers.get(id).is_none_or(|o| o.page != device) {
             return Err(RobotError::InvalidInput("unknown observation".into()));
         }
         let mut observer = observers.remove(id).unwrap();

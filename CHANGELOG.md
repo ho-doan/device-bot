@@ -1,3 +1,21 @@
+## 0.1.28 — 2026-12-23
+
+* Add QC UI maps for exploring screens, recording navigation actions and
+  capturing viewport evidence across mobile and desktop targets. Improve map
+  crawling, keyboard dismissal, navigation recovery and viewport progress checks.
+* Add long press, double tap and horizontal swipe gestures for selected elements,
+  and measure element readiness in YAML flows and QC Live.
+* Support isolated Chrome fault proxies in project runs, with YAML network fault
+  steps and confirmed fault hits in reports. Improve unattended Chrome startup.
+* Apply element queries consistently across platform adapters, improve Android
+  text clearing and app launch, and add an Android accessibility tree helper.
+* Improve iOS signing and bridge readiness reporting, share XCTest and WebKit
+  support across iOS drivers, and streamline XCTest command polling.
+* Reorganize platform adapters, flow compilation, project execution and QC Live
+  rendering, with expanded regression coverage and strict Rust lint fixes.
+* Await Chrome proxy listener cleanup and provision FFmpeg for CI recording
+  validation. Include decoder failures in project recording error details.
+
 ## 0.1.27 — 2026-11-25
 
 * Keep the QC Web report-download test browser context open until Chrome

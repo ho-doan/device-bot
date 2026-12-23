@@ -262,7 +262,17 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb
+          sudo apt-get install -y xvfb ffmpeg
+          ffmpeg -version
+      - name: Ensure Windows video decoder is available
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          ffmpeg -version
       - name: Run all web YAML cases on Linux
         if: runner.os == 'Linux'
         run: xvfb-run -a -s "-screen 0 1920x1080x24" python server/automation_test/run.py --suite web --output artifacts/ci-qc-web

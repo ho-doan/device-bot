@@ -1,3 +1,9 @@
+## 0.1.29 — 2026-12-23
+
+* Allow Windows time to report refused TCP connections in the web artifact
+  shutdown test, and retry example APK builds after transient download failures.
+  Includes the changes from the unpublished 0.1.28 tag.
+
 ## 0.1.28 — 2026-12-23
 
 * Add QC UI maps for exploring screens, recording navigation actions and

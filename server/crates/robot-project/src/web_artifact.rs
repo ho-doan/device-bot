@@ -132,7 +132,8 @@ mod tests {
                 .contains("private fixture")
         );
         drop(server);
-        let closed = tokio::time::timeout(std::time::Duration::from_secs(1), async {
+        // Windows may take several seconds to report a refused TCP connection.
+        let closed = tokio::time::timeout(std::time::Duration::from_secs(10), async {
             loop {
                 if tokio::net::TcpStream::connect((std::net::Ipv4Addr::LOCALHOST, port))
                     .await
@@ -144,7 +145,10 @@ mod tests {
             }
         })
         .await;
-        assert!(closed.is_ok());
+        assert!(
+            closed.is_ok(),
+            "the dropped web server still accepts connections"
+        );
     }
 
     #[test]

@@ -93,7 +93,15 @@ jobs:
         run: |
           flutter pub get
           flutter test
-          flutter build apk --debug
+          for attempt in 1 2 3; do
+            if flutter build apk --debug; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            sleep "$((attempt * 30))"
+          done
           flutter build web --release --base-href /orbit/
           mkdir -p "$GITHUB_WORKSPACE/artifacts/orbit-web"
           cd build/web

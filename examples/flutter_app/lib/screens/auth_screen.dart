@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsRole;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -204,7 +206,8 @@ class _AuthScreenState extends State<AuthScreen> {
               Focus(
                 focusNode: _errorFocus,
                 child: Semantics(
-                  liveRegion: true,
+                  container: true,
+                  role: SemanticsRole.alert,
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -313,10 +316,12 @@ class _AuthScreenState extends State<AuthScreen> {
                 child: _busy
                     ? Semantics(
                         label: 'Please wait',
-                        child: const SizedBox(
-                          height: 24,
-                          width: 24,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                        child: const ExcludeSemantics(
+                          child: SizedBox(
+                            height: 24,
+                            width: 24,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
                         ),
                       )
                     : Row(

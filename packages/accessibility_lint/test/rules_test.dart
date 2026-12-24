@@ -1,8 +1,10 @@
 // ignore_for_file: non_constant_identifier_names
 
 import 'package:accessibility_lint/src/enable_web_semantics.dart';
+import 'package:accessibility_lint/src/web_button_progress_semantics.dart';
 import 'package:accessibility_lint/src/web_control_identifier.dart';
 import 'package:accessibility_lint/src/web_heading_semantics.dart';
+import 'package:accessibility_lint/src/web_live_region_role.dart';
 import 'package:accessibility_lint/src/web_navigation_landmark.dart';
 import 'package:analyzer_testing/analysis_rule/analysis_rule.dart';
 import 'package:test_reflective_loader/test_reflective_loader.dart';
@@ -13,6 +15,8 @@ void main() {
     defineReflectiveTests(WebHeadingSemanticsTest);
     defineReflectiveTests(WebControlIdentifierTest);
     defineReflectiveTests(WebNavigationLandmarkTest);
+    defineReflectiveTests(WebLiveRegionRoleTest);
+    defineReflectiveTests(WebButtonProgressSemanticsTest);
   });
 }
 
@@ -50,7 +54,7 @@ class TextSpan {
   const TextSpan({required String text, TextStyle? style});
 }
 
-enum SemanticsRole { navigation, main }
+enum SemanticsRole { navigation, main, alert, status }
 
 class NavigationRail {
   const NavigationRail();
@@ -65,7 +69,7 @@ class RichText {
 }
 
 class FilledButton {
-  const FilledButton({Object? key});
+  const FilledButton({Object? key, Object? child});
   const FilledButton.icon();
 }
 
@@ -81,11 +85,21 @@ class Semantics {
     int? headingLevel,
     SemanticsRole? role,
     String? label,
+    bool? liveRegion,
+    bool excludeSemantics = false,
   });
 }
 
 class MergeSemantics {
   const MergeSemantics({required Object child});
+}
+
+class CircularProgressIndicator {
+  const CircularProgressIndicator();
+}
+
+class ExcludeSemantics {
+  const ExcludeSemantics({required Object child, bool excluding = true});
 }
 
 class Column {
@@ -103,6 +117,72 @@ import 'package:flutter/material.dart';
 const pageTitle = TextStyle(fontSize: 32, fontWeight: 700);
 ''');
     super.setUp();
+  }
+}
+
+@reflectiveTest
+class WebLiveRegionRoleTest extends FlutterRuleTest {
+  @override
+  void setUp() {
+    rule = WebLiveRegionRole();
+    super.setUp();
+  }
+
+  Future<void> test_reportsLiveRegionWithoutRole() async {
+    final source =
+        '''
+${FlutterRuleTest.flutterImport}Object build() => const Semantics(liveRegion: true, child: Text('Error'));
+''';
+    await assertDiagnostics(source, [lint(source.indexOf('Semantics('), 9)]);
+  }
+
+  Future<void> test_reportsAlertWithRedundantLiveRegion() async {
+    final source =
+        '''
+${FlutterRuleTest.flutterImport}Object build() => const Semantics(
+  liveRegion: true, role: SemanticsRole.alert, child: Text('Error'),
+);
+''';
+    await assertDiagnostics(source, [lint(source.indexOf('Semantics('), 9)]);
+  }
+
+  Future<void> test_acceptsAlertAndRegularSemantics() async {
+    await assertNoDiagnostics('''
+${FlutterRuleTest.flutterImport}Object build() => const Column(children: [
+  Semantics(role: SemanticsRole.alert, child: Text('Error')),
+  Semantics(child: Text('Ordinary text')),
+]);
+''');
+  }
+}
+
+@reflectiveTest
+class WebButtonProgressSemanticsTest extends FlutterRuleTest {
+  @override
+  void setUp() {
+    rule = WebButtonProgressSemantics();
+    super.setUp();
+  }
+
+  Future<void> test_reportsSpinnerInsideButton() async {
+    final source =
+        '''
+${FlutterRuleTest.flutterImport}Object build() => const FilledButton(
+  child: Semantics(label: 'Please wait', child: CircularProgressIndicator()),
+);
+''';
+    await assertDiagnostics(source, [
+      lint(source.indexOf('CircularProgressIndicator'), 25),
+    ]);
+  }
+
+  Future<void> test_acceptsDecorativeAndStandaloneSpinner() async {
+    await assertNoDiagnostics('''
+${FlutterRuleTest.flutterImport}Object build() => const Column(children: [
+  FilledButton(child: ExcludeSemantics(child: CircularProgressIndicator())),
+  CircularProgressIndicator(),
+]);
+''');
   }
 }
 

@@ -13,6 +13,8 @@ plugins:
       web_heading_semantics: true
       web_control_identifier: true
       web_navigation_landmark: true
+      web_live_region_role: true
+      web_button_progress_semantics: true
 ```
 
 Adjust the path relative to the consumer's `analysis_options.yaml`. Run
@@ -26,6 +28,8 @@ configuration. The plugin is loaded separately from the app's Pub dependencies.
 | `web_heading_semantics` | Review heading semantics for `Text` and `RichText` using Material headline, display or title styles. The rule also flags an explicit `fontSize` or `fontWeight` in `TextStyle` and `copyWith`, including on a root rich-text span. |
 | `web_control_identifier` | Give supported buttons, inputs, switches and checkboxes a stable `Semantics.identifier`. The rule recognizes direct semantic wrappers, `MergeSemantics` and the Orbit example's `IdentifiedControl`. An ID on the enclosing form or a Flutter `ValueKey` alone does not identify the control in the web DOM. |
 | `web_navigation_landmark` | Wrap navigation rails, bars and drawers in a named `SemanticsRole.navigation` landmark so browser users and tests can locate the region. The rule recognizes direct semantic wrappers. |
+| `web_live_region_role` | Choose an explicit role such as alert for urgent errors or status for non-urgent updates. Flutter's alert and status roles already announce updates, so omit `liveRegion: true` when using those roles. |
+| `web_button_progress_semantics` | Review a progress indicator inside a button. A decorative spinner should leave the button's role and disabled state in the accessibility tree. |
 
 Flutter Web exposes a Semantics identifier as `flt-semantics-identifier`.
 In a Flutter Playwright project, set `use.testIdAttribute` to that attribute

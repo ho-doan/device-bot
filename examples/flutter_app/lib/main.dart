@@ -10,7 +10,7 @@ import 'session.dart';
 import 'theme.dart';
 
 Future<void> main() async {
-  await DeviceBotFlutter.start();
+  await DeviceBotFlutter.start(allowMacosTextEditing: true);
   final semantics = WidgetsFlutterBinding.ensureInitialized().ensureSemantics();
   runApp(OrbitApp._withSemantics(semantics));
 }

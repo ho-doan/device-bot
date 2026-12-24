@@ -1,0 +1,21 @@
+version: 2
+name: orbit_macos_it_09
+description: Verify that signing out hides the account UI and signing in again returns to Account.
+steps:
+  - run: {recipe: open_login}
+  - tap_element: {target: demo}
+  - assert_element: {target: workspace}
+  - tap_element: {target: view_profile}
+  - run: {recipe: expect_account}
+  - tap_element: {target: sign_out}
+  - assert_element: {target: welcome}
+  - assert_absent: {target: account_name}
+  - assert_absent: {target: workspace}
+  - scroll: {target: viewport, direction: down, wheel_delta: 156}
+  - tap_element: {target: demo}
+  - run: {recipe: expect_account}
+  - tap_element: {target: sign_out}
+  - assert_element: {target: welcome}
+  - note_limitation:
+      message: Direct links to protected screens and redirect URLs require the browser setup. This run verifies sign-out and return to Account through the native UI.
+  - screenshot: {path: signed-out.png}

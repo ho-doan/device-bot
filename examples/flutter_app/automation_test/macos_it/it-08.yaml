@@ -1,0 +1,48 @@
+version: 2
+name: orbit_macos_it_08
+description: Check task states, progress and all three entry points to Account.
+steps:
+  - run: {recipe: open_login}
+  - tap_element: {target: demo}
+  - assert_element: {target: workspace}
+  - scroll: {target: viewport, direction: down, wheel_delta: 460}
+  - assert_element: {filter: '1/3', label: '1/3', source: flutter}
+  - scroll: {target: viewport, direction: down, wheel_delta: 400}
+  - assert_state: {target: task_1, property: checked, expected: true}
+  - tap_element: {target: task_1}
+  - wait: {ms: 300}
+  - assert_state: {target: task_1, property: checked, expected: false}
+  - scroll: {target: viewport, direction: up, wheel_delta: 400}
+  - assert_element: {filter: '0/3', label: '0/3', source: flutter}
+  - scroll: {target: viewport, direction: down, wheel_delta: 400}
+  - tap_element: {target: task_2}
+  - wait: {ms: 300}
+  - assert_state: {target: task_2, property: checked, expected: true}
+  - tap_element: {target: task_3}
+  - wait: {ms: 300}
+  - assert_state: {target: task_3, property: checked, expected: true}
+  - tap_element: {target: task_1}
+  - wait: {ms: 300}
+  - assert_state: {target: task_1, property: checked, expected: true}
+  - scroll: {target: viewport, direction: up, wheel_delta: 400}
+  - assert_element: {filter: '3/3', label: '3/3', source: flutter}
+  - note_limitation: {message: Flutter bridge exposes the numeric 3/3 label but does not expose a progress-indicator node.}
+  - assert_element: {filter: 20 min, label: 20 min, source: flutter}
+  - assert_element: {filter: Today, label: Today, source: flutter}
+  - screenshot: {path: checklist.png}
+  - tap_element: {target: account_tab}
+  - run: {recipe: expect_account}
+  - tap_element: {target: overview_tab}
+  - assert_element: {target: workspace}
+  - scroll: {target: viewport, direction: down, wheel_delta: 460}
+  - assert_element: {filter: '1/3', label: '1/3', source: flutter}
+  - scroll: {target: viewport, direction: up, wheel_delta: 460}
+  - tap_element: {target: view_profile}
+  - run: {recipe: expect_account}
+  - tap_element: {target: overview_tab}
+  - assert_element: {target: workspace}
+  - scroll: {target: viewport, direction: down, wheel_delta: 460}
+  - assert_element: {filter: '1/3', label: '1/3', source: flutter}
+  - tap_element: {target: avatar}
+  - run: {recipe: expect_account}
+  - screenshot: {path: account.png}

@@ -1,0 +1,75 @@
+version: 1
+targets:
+  macos:
+    device: {id: macos-host, platform: macos, state: available}
+selectors:
+  welcome: {filter: Welcome back., label: Welcome back., source: flutter}
+  workspace: {filter: 'A fresh start, Alex.', label: 'A fresh start, Alex.', source: flutter}
+  account_name: {filter: Alex Lane, label: Alex Lane, source: flutter}
+  account_email: {filter: alex@orbit.demo, label: alex@orbit.demo, source: flutter}
+  email: {filter: email-field, resource_id: email-field, element_type: textField, source: flutter, require_focus: true, stable_samples: 2, replace_recipe: replace_text}
+  password: {filter: password-field, resource_id: password-field, label: Password, element_type: textField, source: flutter, require_focus: true, stable_samples: 2, replace_recipe: replace_password, verify_recipe: verify_password}
+  password_toggle: {filter: password-toggle-button, resource_id: password-toggle-button, source: flutter}
+  show_password: {filter: password-toggle-button, resource_id: password-toggle-button, label: Show password, source: flutter}
+  hide_password: {filter: password-toggle-button, resource_id: password-toggle-button, label: Hide password, source: flutter}
+  submit: {filter: submit-button, resource_id: submit-button, source: flutter}
+  demo: {filter: demo-button, resource_id: demo-button, source: flutter, stable_samples: 2}
+  forgot_password: {filter: forgot-password-button, resource_id: forgot-password-button, source: flutter}
+  # The bridge exposes the shared ValueKey on both auth form submit buttons.
+  reset: {filter: submit-button, resource_id: submit-button, source: flutter}
+  back_to_login: {filter: back-to-sign-in-button, resource_id: back-to-sign-in-button, source: flutter}
+  reset_heading: {filter: 'Forgot your password?', label: 'Forgot your password?', source: flutter}
+  reset_complete: {filter: 'You’re all set.', label: 'You’re all set.', source: flutter}
+  invalid_email: {filter: Enter a valid email address., label: Enter a valid email address., source: flutter}
+  empty_password: {filter: Enter your password., label: Enter your password., source: flutter}
+  validation_alert: {filter: Check the highlighted fields to continue., label: Check the highlighted fields to continue., source: flutter}
+  rejected: {filter: Email or password is incorrect., label: Email or password is incorrect. Try the demo account below., source: flutter}
+  overview_tab: {filter: Overview, label: Overview, element_type: button, source: flutter}
+  account_tab: {filter: Account, label: Account, element_type: button, source: flutter}
+  view_profile: {filter: view-profile-button, resource_id: view-profile-button, source: flutter, stable_samples: 2}
+  avatar: {filter: account-avatar-button, resource_id: account-avatar-button, source: flutter, stable_samples: 2}
+  sign_out: {filter: sign-out-button, resource_id: sign-out-button, source: flutter, stable_samples: 3}
+  task_1: {filter: task-1-checkbox, resource_id: task-1-checkbox, source: flutter}
+  task_2: {filter: task-2-checkbox, resource_id: task-2-checkbox, source: flutter}
+  task_3: {filter: task-3-checkbox, resource_id: task-3-checkbox, source: flutter}
+  viewport: {filter: orbit-viewport, resource_id: orbit-viewport, source: flutter, class_contains: scrollView}
+recipes:
+  open_login:
+    - run: {recipe: open_login_top}
+    - scroll: {target: viewport, direction: down, wheel_delta: 156}
+    - wait: {ms: 300}
+  replace_text:
+    - call_tool:
+        name: mobile_type_keys
+        arguments: {deviceId: '<selected>', text: '', clear: true}
+    - assert_value: {target: '${target}', expected: ''}
+    # Clearing can move focus as Flutter rebuilds its editable semantics node.
+    - focus_field: {target: '${target}'}
+    - type_text: {text: '${text}', sensitive: true}
+  login:
+    - fill_field: {target: email, text: alex@orbit.demo}
+    - fill_field: {target: password, text: 'Orbit123!', sensitive: true}
+    - tap_element: {target: submit}
+    - assert_element: {target: workspace}
+  expect_account:
+    - assert_element: {target: account_name}
+    - assert_element: {target: account_email}
+
+  open_login_top:
+    - select_device: '${device}'
+    - reset_fields: {}
+    - assert_element: {target: welcome, timeout_ms: 15000}
+  replace_password:
+    - call_tool:
+        name: mobile_type_keys
+        arguments: {deviceId: '<selected>', text: '', clear: true}
+    - focus_field: {target: '${target}'}
+    - type_text: {text: '${text}', sensitive: true}
+  verify_password:
+    # The bridge redacts the value of an obscured editor.
+    - tap_element: {target: password_toggle}
+    - assert_element: {target: hide_password}
+    - assert_value: {target: '${target}', expected: '${text}'}
+    - tap_element: {target: password_toggle}
+    - assert_element: {target: show_password}
+    - focus_field: {target: '${target}'}

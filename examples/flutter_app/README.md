@@ -53,6 +53,10 @@ device-bot mcp --listen 127.0.0.1:3337
 
 Reconnect QC to this server and regenerate a manually configured endpoint if you relaunch Orbit.
 The bridge only exposes visible controls and requires Orbit to have one window.
+Orbit also opts into editing its focused Flutter field through that endpoint on
+macOS. This works around [Flutter #197605](https://github.com/flutter/flutter/issues/197605),
+where a native accessibility write can update the macOS value without changing
+the Flutter editor. Use the same window-scoped endpoint for typing and clearing.
 For a small MCP smoke scan, pass `forgot-password-button` and
 `back-to-sign-in-button` in `allowedTaps`. No extra override is needed for
 password-related buttons.

@@ -1,0 +1,24 @@
+version: 2
+name: orbit_macos_it_03
+description: Check password visibility and retained value before submitting.
+steps:
+  - run: {recipe: open_login}
+  - assert_element: {target: show_password}
+  - fill_field: {target: email, text: alex@orbit.demo}
+  - fill_field: {target: password, text: 'Orbit123!', sensitive: true}
+  - assert_state: {target: password, property: focused, expected: true}
+  - tap_element: {target: password_toggle}
+  - assert_element: {target: hide_password}
+  - assert_value: {target: password, expected: 'Orbit123!'}
+  - tap_element: {target: password_toggle}
+  - assert_element: {target: show_password}
+  - tap_element: {target: password_toggle}
+  - assert_element: {target: hide_password}
+  - assert_value: {target: password, expected: 'Orbit123!'}
+  - tap_element: {target: password_toggle}
+  - assert_element: {target: show_password}
+  - tap_element: {target: submit}
+  - assert_element: {target: workspace}
+  - note_limitation:
+      message: This macOS replay verifies focus and clicks submit. Tab traversal and Enter submission are checked separately in Playwright.
+  - screenshot: {path: workspace.png}

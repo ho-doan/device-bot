@@ -1,0 +1,22 @@
+version: 2
+name: orbit_macos_it_04
+description: Check disabled submit, rejection, preserved values and retry.
+steps:
+  - run: {recipe: open_login}
+  - fill_field: {target: email, text: alex@orbit.demo}
+  - fill_field: {target: password, text: incorrect, sensitive: true}
+  - tap_element: {target: submit}
+  - wait: {ms: 180}
+  - assert_state: {target: submit, property: enabled, expected: false}
+  - note_limitation: {message: The bridge omits disabled text editors from its hit-tested snapshot. Native replay checks the disabled submit button and the rejected/retry paths.}
+  - assert_element: {target: rejected}
+  - assert_value: {target: email, expected: alex@orbit.demo}
+  - tap_element: {target: password_toggle}
+  - assert_element: {target: hide_password}
+  - assert_value: {target: password, expected: incorrect}
+  - tap_element: {target: password_toggle}
+  - assert_element: {target: show_password}
+  - fill_field: {target: password, text: 'Orbit123!', sensitive: true}
+  - tap_element: {target: submit}
+  - assert_element: {target: workspace}
+  - screenshot: {path: workspace.png}

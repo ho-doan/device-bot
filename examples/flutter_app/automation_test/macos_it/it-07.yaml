@@ -1,0 +1,28 @@
+version: 2
+name: orbit_macos_it_07
+description: Reset cancellation and completion preserve the Account destination after sign-out.
+steps:
+  - run: {recipe: open_login}
+  - tap_element: {target: demo}
+  - assert_element: {target: workspace}
+  - tap_element: {target: account_tab}
+  - run: {recipe: expect_account}
+  - tap_element: {target: sign_out}
+  - assert_element: {target: welcome}
+  - tap_element: {target: forgot_password}
+  - assert_element: {target: reset_heading}
+  - tap_element: {target: back_to_login}
+  - assert_element: {target: welcome}
+  - tap_element: {target: forgot_password}
+  - assert_element: {target: reset_heading}
+  - fill_field: {target: email, text: alex@orbit.demo}
+  - tap_element: {target: reset}
+  - assert_element: {target: reset_complete}
+  - tap_element: {target: back_to_login}
+  - assert_element: {target: welcome}
+  - scroll: {target: viewport, direction: down, wheel_delta: 156}
+  - tap_element: {target: demo}
+  - run: {recipe: expect_account}
+  - note_limitation:
+      message: Account sign-out creates the pending destination on macOS. The browser suite separately checks a cold deep link and the decoded from query.
+  - screenshot: {path: account.png}

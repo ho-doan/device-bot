@@ -1,0 +1,28 @@
+version: 2
+name: orbit_macos_it_06
+description: Validate and submit the reset form and use the unchanged demo credentials.
+steps:
+  - run: {recipe: open_login_top}
+  - tap_element: {target: forgot_password}
+  - assert_element: {target: reset_heading}
+  - assert_absent: {target: password_toggle}
+  - assert_count: {element_type: textField, source: flutter, count: 1}
+  - tap_element: {target: reset}
+  - assert_element: {target: invalid_email}
+  - fill_field: {target: email, text: someone@example.org}
+  - tap_element: {target: reset}
+  - wait: {ms: 180}
+  - note_limitation: {message: The bridge omits the disabled email editor while reset is pending.}
+  - assert_state: {target: back_to_login, property: enabled, expected: false}
+  - assert_element: {target: reset_complete}
+  - assert_element:
+      filter: Reset request simulated.
+      label: Reset request simulated. This demo does not send email or change your password.
+      source: flutter
+  - tap_element: {target: back_to_login}
+  - assert_element: {target: welcome}
+  - reset_fields: {}
+  - run: {recipe: login}
+  - note_limitation:
+      message: Reset is submitted using the button. Playwright checks the Enter key on the focused editor.
+  - screenshot: {path: workspace.png}

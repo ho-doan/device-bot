@@ -3,7 +3,14 @@ import 'package:json_annotation/json_annotation.dart';
 
 part 'bridge_protocol.g.dart';
 
-enum BridgeCommand { imeAction, swipe, dismissKeyboard, unknown }
+enum BridgeCommand {
+  imeAction,
+  swipe,
+  dismissKeyboard,
+  insertText,
+  clearText,
+  unknown,
+}
 
 enum BridgeImeAction { next, done, go, search, send, unknown }
 
@@ -29,6 +36,8 @@ class BridgeRequest {
     this.endY,
     this.durationMs,
     this.expectedText,
+    this.processId,
+    this.text,
   });
   factory BridgeRequest.fromJson(Map<String, dynamic> json) =>
       _$BridgeRequestFromJson(json);
@@ -44,17 +53,20 @@ class BridgeRequest {
   final double? startX, startY, endX, endY;
   final int? durationMs;
   final String? expectedText;
+  final int? processId;
+  final String? text;
   bool isAuthorized(String? expectedToken) =>
       expectedToken != null && version == 1 && token == expectedToken;
 }
 
-@JsonSerializable()
+@JsonSerializable(includeIfNull: false)
 class BridgeManifest {
   const BridgeManifest({
     this.version = 1,
     required this.processId,
     required this.port,
     required this.token,
+    this.macosTextEditing,
   });
   factory BridgeManifest.fromJson(Map<String, dynamic> json) =>
       _$BridgeManifestFromJson(json);
@@ -63,6 +75,7 @@ class BridgeManifest {
   Map<String, dynamic> toJson() => _$BridgeManifestToJson(this);
   final int version, processId, port;
   final String token;
+  final bool? macosTextEditing;
 }
 
 @JsonSerializable(explicitToJson: true, includeIfNull: false)

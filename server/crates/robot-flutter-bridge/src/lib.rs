@@ -83,17 +83,99 @@ pub async fn for_process(process_id: u32) -> Option<Vec<UiElement>> {
 /// Read a PID-scoped registration from a directory chosen by the native driver.
 pub async fn for_process_in(directory: &Path, process_id: u32) -> Option<Vec<UiElement>> {
     tokio::time::timeout(Duration::from_secs(1), async {
-        let file = tokio::fs::File::open(directory.join(format!("{process_id}.json")))
-            .await
-            .ok()?;
-        let mut bytes = vec![];
-        file.take(8192).read_to_end(&mut bytes).await.ok()?;
-        let manifest: Value = serde_json::from_slice(&bytes).ok()?;
+        let manifest = process_manifest(directory, process_id).await?;
         elements(&manifest, Some(process_id)).await
     })
     .await
     .ok()
     .flatten()
+}
+
+async fn process_manifest(directory: &Path, process_id: u32) -> Option<Value> {
+    tokio::time::timeout(Duration::from_secs(1), async {
+        let file = tokio::fs::File::open(directory.join(format!("{process_id}.json")))
+            .await
+            .ok()?;
+        let mut bytes = vec![];
+        file.take(8192).read_to_end(&mut bytes).await.ok()?;
+        serde_json::from_slice(&bytes).ok()
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+/// An opted-in endpoint for editing a Flutter field in a selected macOS process.
+pub struct MacosTextEditor {
+    endpoint: Value,
+    process_id: u32,
+}
+
+/// Discover the text editing capability for the selected desktop process.
+pub async fn macos_text_editor(
+    device_id: &str,
+    process_id: u32,
+    sandbox_directory: Option<&Path>,
+) -> Option<MacosTextEditor> {
+    let supports_editing = |endpoint: &Value| {
+        endpoint["macosTextEditing"] == true
+            && endpoint["processId"].as_u64() == Some(u64::from(process_id))
+    };
+    let endpoint = if let Some(endpoint) = configured_endpoint(device_id).filter(supports_editing) {
+        endpoint
+    } else if let Some(endpoint) = process_manifest(&directory(), process_id)
+        .await
+        .filter(supports_editing)
+    {
+        endpoint
+    } else {
+        process_manifest(sandbox_directory?, process_id)
+            .await
+            .filter(supports_editing)?
+    };
+    Some(MacosTextEditor {
+        endpoint,
+        process_id,
+    })
+}
+
+impl MacosTextEditor {
+    /// Insert into the selection, or clear the editor when `text` is absent.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the input exceeds the bridge's request limit, or
+    /// the app cannot confirm an edit to its focused editor.
+    pub async fn edit(&self, text: Option<&str>) -> Result<(), RobotError> {
+        let mut request = match text {
+            Some(text) => json!({"command": "insertText", "text": text}),
+            None => json!({"command": "clearText"}),
+        };
+        request["processId"] = json!(self.process_id);
+        // Use the full request size, including JSON escapes and auth metadata.
+        let mut wire = request.clone();
+        wire["version"] = json!(1);
+        wire["token"] = self.endpoint["token"].clone();
+        if wire.to_string().len() >= 4096 {
+            return Err(RobotError::InvalidInput(
+                "Text exceeds the Flutter bridge request limit".into(),
+            ));
+        }
+        let response = exchange(
+            &self.endpoint,
+            Some(self.process_id),
+            request,
+            Duration::from_secs(2),
+        )
+        .await;
+        if response.is_some_and(|value| value["ok"] == true && value.get("error").is_none()) {
+            Ok(())
+        } else {
+            Err(RobotError::CommandFailed(
+                "Flutter could not confirm editing the focused field".into(),
+            ))
+        }
+    }
 }
 
 pub async fn elements(endpoint: &Value, process_id: Option<u32>) -> Option<Vec<UiElement>> {
@@ -247,6 +329,30 @@ mod tests {
             assert_eq!(nodes[0].value.as_deref(), Some(""));
             assert_eq!(nodes[0].resource_id.as_deref(), Some("search"));
             assert_eq!(nodes[0].bounds.left, -20);
+            server.await.unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn macos_edit_requires_an_acknowledgment_from_the_selected_process() {
+        for (text, reply_pid) in [(Some("Việt"), 1234), (None, 4321)] {
+            let mut request = json!({
+                "version":1,"token":TOKEN,"processId":1234,"command":"clearText"
+            });
+            if let Some(text) = text {
+                request["command"] = json!("insertText");
+                request["text"] = json!(text);
+            }
+            let (endpoint, server) = serve(
+                request,
+                json!({"version":1,"processId":reply_pid,"ok":true}),
+            )
+            .await;
+            let editor = MacosTextEditor {
+                endpoint,
+                process_id: 1234,
+            };
+            assert_eq!(editor.edit(text).await.is_ok(), reply_pid == 1234);
             server.await.unwrap();
         }
     }

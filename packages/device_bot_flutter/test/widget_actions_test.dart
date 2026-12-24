@@ -4,6 +4,41 @@ import 'package:device_bot_flutter/src/widget_actions.dart';
 
 void main() {
   testWidgets(
+    'text input replaces the selection and clears an obscured editor',
+    (tester) async {
+      final controller = TextEditingController(text: 'before-middle-after');
+      addTearDown(controller.dispose);
+      final changes = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TextField(
+              controller: controller,
+              obscureText: true,
+              onChanged: changes.add,
+            ),
+          ),
+        ),
+      );
+      expect(
+        () => WidgetTreeActions.editFocusedText('replacement'),
+        throwsStateError,
+      );
+      await tester.showKeyboard(find.byType(TextField));
+      controller.selection = const TextSelection(
+        baseOffset: 7,
+        extentOffset: 13,
+      );
+      WidgetTreeActions.editFocusedText('replacement');
+      expect(controller.text, 'before-replacement-after');
+      expect(controller.selection, const TextSelection.collapsed(offset: 18));
+      WidgetTreeActions.editFocusedText(null);
+      expect(controller.text, isEmpty);
+      expect(changes, ['before-replacement-after', '']);
+    },
+  );
+
+  testWidgets(
     'IME Next follows focus traversal and Done submits the configured editor',
     (tester) async {
       final first = FocusNode();

@@ -20,12 +20,14 @@ class DeviceBotFlutter {
     int? port,
     String? token,
     bool allowKeyboardDismissal = false,
+    bool allowMacosTextEditing = false,
   }) {
     WidgetsFlutterBinding.ensureInitialized();
     return _starting ??= _start(
       port: port,
       token: token,
       allowKeyboardDismissal: allowKeyboardDismissal,
+      allowMacosTextEditing: allowMacosTextEditing,
     );
   }
 
@@ -33,8 +35,10 @@ class DeviceBotFlutter {
     int? port,
     String? token,
     required bool allowKeyboardDismissal,
+    required bool allowMacosTextEditing,
   }) async {
     final mobile = Platform.isAndroid || Platform.isIOS;
+    final macosTextEditing = Platform.isMacOS && allowMacosTextEditing;
     const configuredToken = String.fromEnvironment('DEVICE_BOT_FLUTTER_TOKEN');
     final bridgeToken =
         token ?? (configuredToken.isEmpty ? null : configuredToken);
@@ -55,7 +59,25 @@ class DeviceBotFlutter {
     final bridge = WidgetTreeBridge(
       port: port ?? (mobile ? 39787 : 0),
       token: bridgeToken,
+      macosTextEditing: macosTextEditing,
       action: (request) async {
+        if (request.command == BridgeCommand.insertText ||
+            request.command == BridgeCommand.clearText) {
+          if (!macosTextEditing || request.processId != pid) {
+            throw UnsupportedError(
+              'Flutter editor is unavailable for this process',
+            );
+          }
+          await WidgetsBinding.instance.endOfFrame.timeout(
+            const Duration(milliseconds: 800),
+          );
+          WidgetTreeActions.editFocusedText(
+            request.command == BridgeCommand.clearText
+                ? null
+                : request.text ?? (throw ArgumentError('Missing editor text')),
+          );
+          return;
+        }
         if (request.command == BridgeCommand.dismissKeyboard) {
           if (!mobile || !allowKeyboardDismissal) {
             throw UnsupportedError('Keyboard dismissal is disabled');
@@ -137,6 +159,7 @@ class WidgetTreeBridge {
     Directory? directory,
     this.port = 0,
     this.token,
+    this.macosTextEditing = false,
   }) : directory =
            directory ??
            Directory('${Directory.systemTemp.path}/device-bot-flutter');
@@ -146,6 +169,7 @@ class WidgetTreeBridge {
   final Directory directory;
   final int port;
   final String? token;
+  final bool macosTextEditing;
   final _sockets = <Socket>{};
   ServerSocket? _server;
   String? _token;
@@ -170,7 +194,12 @@ class WidgetTreeBridge {
       final pending = File('${manifest.path}.tmp');
       await pending.writeAsString(
         jsonEncode(
-          BridgeManifest(processId: pid, port: server.port, token: _token!),
+          BridgeManifest(
+            processId: pid,
+            port: server.port,
+            token: _token!,
+            macosTextEditing: macosTextEditing ? true : null,
+          ),
         ),
         flush: true,
       );

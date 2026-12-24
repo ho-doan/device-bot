@@ -11,7 +11,11 @@ external set _snapshot(JSFunction? callback);
 /// Discovery stays inside the current CDP page; no network listener is opened.
 class DeviceBotFlutter {
   static bool _started = false;
-  static Future<void> start({int? port, String? token}) async {
+  static Future<void> start({
+    int? port,
+    String? token,
+    bool allowMacosTextEditing = false,
+  }) async {
     if (_started) return;
     WidgetsFlutterBinding.ensureInitialized();
     _snapshot = (() => _capture().toJS).toJS;

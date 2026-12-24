@@ -205,6 +205,47 @@ fn resolve_ax_window(target: Target, g: Geometry, single: bool) -> Result<CfOwne
 }
 
 impl MacosRobot {
+    pub(super) async fn live_edit_flutter_text(
+        &self,
+        id: &str,
+        target: Target,
+        text: Option<&str>,
+    ) -> Result<bool, RobotError> {
+        #[cfg(target_os = "macos")]
+        {
+            let directory = self.fixture_bridge_directory(id).await;
+            let Some(editor) = robot_flutter_bridge::macos_text_editor(
+                id,
+                target.pid as u32,
+                directory.as_deref(),
+            )
+            .await
+            else {
+                return Ok(false);
+            };
+            let pinned = self.live_geometry.lock().await.get(id).copied();
+            let current = geometry(target)?;
+            if pinned != Some(current) {
+                return Err(RobotError::InvalidInput(
+                    "Window moved or resized before Flutter text input".into(),
+                ));
+            }
+            // A process-wide Flutter editor cannot be attributed to one of
+            // several windows. The caller already verified foreground focus.
+            resolve_ax_window(target, current, true)?;
+            // TODO(https://github.com/flutter/flutter/issues/197605): Remove
+            // this route after native AX writes reach the Flutter controller
+            // and the macOS editor replay passes on the supported SDK.
+            editor.edit(text).await?;
+            Ok(true)
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = (id, target, text);
+            Ok(false)
+        }
+    }
+
     pub(super) async fn live_flutter_elements(
         &self,
         id: &str,

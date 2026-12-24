@@ -113,7 +113,9 @@ impl Robot for MacosRobot {
         let _guard = self.capture_lock.lock().await;
         if live::Target::parse(id)?.is_some() {
             let target = self.live_guard(id, &[]).await?;
-            if self.live_edit_text(target, "", true) {
+            if self.live_edit_flutter_text(id, target, None).await?
+                || self.live_edit_text(target, "", true)
+            {
                 return Ok(());
             }
         } else {
@@ -495,7 +497,12 @@ impl Robot for MacosRobot {
                     .apple_script("tell application \"System Events\" to key code 36", &[])
                     .await;
             }
-            if text != "\u{1b}" && self.live_edit_text(target, text, false) {
+            if text != "\u{1b}"
+                && (self
+                    .live_edit_flutter_text(device_id, target, Some(text))
+                    .await?
+                    || self.live_edit_text(target, text, false))
+            {
                 return Ok(());
             }
             return self.apple_script("on run argv\n tell application \"System Events\" to keystroke (item 1 of argv)\nend run", &[text.into()]).await;

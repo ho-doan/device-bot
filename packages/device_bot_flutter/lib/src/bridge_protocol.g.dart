@@ -26,6 +26,8 @@ BridgeRequest _$BridgeRequestFromJson(Map<String, dynamic> json) =>
       endY: (json['endY'] as num?)?.toDouble(),
       durationMs: (json['durationMs'] as num?)?.toInt(),
       expectedText: json['expectedText'] as String?,
+      processId: (json['processId'] as num?)?.toInt(),
+      text: json['text'] as String?,
     );
 
 Map<String, dynamic> _$BridgeRequestToJson(BridgeRequest instance) =>
@@ -40,12 +42,16 @@ Map<String, dynamic> _$BridgeRequestToJson(BridgeRequest instance) =>
       'endY': ?instance.endY,
       'durationMs': ?instance.durationMs,
       'expectedText': ?instance.expectedText,
+      'processId': ?instance.processId,
+      'text': ?instance.text,
     };
 
 const _$BridgeCommandEnumMap = {
   BridgeCommand.imeAction: 'imeAction',
   BridgeCommand.swipe: 'swipe',
   BridgeCommand.dismissKeyboard: 'dismissKeyboard',
+  BridgeCommand.insertText: 'insertText',
+  BridgeCommand.clearText: 'clearText',
   BridgeCommand.unknown: 'unknown',
 };
 
@@ -64,6 +70,7 @@ BridgeManifest _$BridgeManifestFromJson(Map<String, dynamic> json) =>
       processId: (json['processId'] as num).toInt(),
       port: (json['port'] as num).toInt(),
       token: json['token'] as String,
+      macosTextEditing: json['macosTextEditing'] as bool?,
     );
 
 Map<String, dynamic> _$BridgeManifestToJson(BridgeManifest instance) =>
@@ -72,6 +79,7 @@ Map<String, dynamic> _$BridgeManifestToJson(BridgeManifest instance) =>
       'processId': instance.processId,
       'port': instance.port,
       'token': instance.token,
+      'macosTextEditing': ?instance.macosTextEditing,
     };
 
 BridgeResponse _$BridgeResponseFromJson(Map<String, dynamic> json) =>

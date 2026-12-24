@@ -4,6 +4,43 @@ import 'package:flutter/widgets.dart';
 
 /// Widget-backed actions for opted-in Flutter targets.
 class WidgetTreeActions {
+  /// Inserts at the selection, or clears the focused editor when text is null.
+  static void editFocusedText(String? text) {
+    final editors = _focusedEditors();
+    final editor = editors.singleOrNull;
+    if (editor == null ||
+        editor.widget.focusNode != FocusManager.instance.primaryFocus ||
+        editor.widget.readOnly ||
+        ModalRoute.of(editor.context)?.isCurrent == false ||
+        WidgetsBinding.instance.platformDispatcher.views.length != 1) {
+      throw StateError(
+        'Text editing requires one focused writable Flutter editor',
+      );
+    }
+
+    final before = editor.textEditingValue;
+    var updated = const TextEditingValue(
+      selection: TextSelection.collapsed(offset: 0),
+    );
+    if (text != null) {
+      final selection = before.selection;
+      final selected = selection.isValid && selection.end <= before.text.length;
+      final start = selected ? selection.start : before.text.length;
+      final end = selected ? selection.end : before.text.length;
+      updated = TextEditingValue(
+        text: before.text.replaceRange(start, end, text),
+        selection: TextSelection.collapsed(offset: start + text.length),
+      );
+    }
+    editor.userUpdateTextEditingValue(updated, SelectionChangedCause.keyboard);
+    final actual = editor.textEditingValue.text;
+    if (text == null
+        ? actual.isNotEmpty
+        : actual == before.text && actual != updated.text) {
+      throw StateError('Flutter editor did not apply the requested text edit');
+    }
+  }
+
   static void pressImeAction(String name) {
     final action = switch (name) {
       'next' => TextInputAction.next,

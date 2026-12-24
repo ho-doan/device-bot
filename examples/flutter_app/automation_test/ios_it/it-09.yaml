@@ -1,0 +1,21 @@
+version: 2
+name: orbit_ios_it_09
+description: Sign-out removes signed-in UI and re-login returns to Account.
+steps:
+  - run: {recipe: open_login}
+  - tap_element: {target: demo}
+  - assert_element: {target: workspace}
+  - tap_element: {target: view_profile}
+  - run: {recipe: expect_account}
+  - tap_element: {target: sign_out}
+  - assert_element: {target: welcome}
+  - assert_absent: {target: account_name}
+  - assert_absent: {target: workspace}
+  - tap_element: {target: demo}
+  - run: {recipe: expect_account}
+  - tap_element: {target: sign_out}
+  - assert_element: {target: welcome}
+  - assert_absent: {target: account_name}
+  - assert_absent: {target: workspace}
+  - note_limitation: {message: The browser suite covers cold URL requests to protected Home and Account routes and the resulting redirect.}
+  - screenshot: {path: signed-out.png}

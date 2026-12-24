@@ -1,0 +1,34 @@
+version: 2
+name: orbit_ios_it_08
+description: Check task states, counters and all three entry points to Account.
+steps:
+  - run: {recipe: open_login}
+  - tap_element: {target: demo}
+  - assert_element: {target: workspace}
+  - assert_element: {filter: '1/3', label: '1/3', source: native}
+  - assert_state: {target: task_1, property: checked, expected: true}
+  - tap_element: {target: task_1}
+  - assert_state: {target: task_1, property: checked, expected: false}
+  - assert_element: {filter: '0/3', label: '0/3', source: native}
+  - tap_element: {target: task_2}
+  - assert_state: {target: task_2, property: checked, expected: true}
+  - tap_element: {target: task_3}
+  - assert_state: {target: task_3, property: checked, expected: true}
+  - tap_element: {target: task_1}
+  - assert_state: {target: task_1, property: checked, expected: true}
+  - assert_element: {filter: '3/3', label: '3/3', source: native}
+  - assert_element: {filter: 20 min, label: 20 min, source: native}
+  - assert_element: {filter: Today, label: Today, source: native}
+  - screenshot: {path: checklist.png}
+  - tap_element: {target: account_tab}
+  - run: {recipe: expect_account}
+  - tap_element: {target: overview_tab}
+  - assert_element: {filter: '1/3', label: '1/3', source: native}
+  - tap_element: {target: view_profile}
+  - run: {recipe: expect_account}
+  - tap_element: {target: overview_tab}
+  - assert_element: {filter: '1/3', label: '1/3', source: native}
+  - tap_element: {target: avatar}
+  - run: {recipe: expect_account}
+  - note_limitation: {message: This case checks native task state and the numeric counter. Flutter widget tests cover progress value and line-through styling.}
+  - screenshot: {path: account.png}

@@ -1,0 +1,24 @@
+version: 2
+name: orbit_ios_it_06
+description: Validate and submit the reset form and use the unchanged demo credentials.
+steps:
+  - run: {recipe: open_login}
+  - tap_element: {target: forgot_password}
+  - assert_element: {target: reset_heading}
+  - assert_absent: {target: password_toggle}
+  - assert_count: {element_type: textField, source: native, count: 1}
+  - tap_element: {target: reset}
+  - assert_element: {target: invalid_email}
+  - fill_field: {target: email, text: someone@example.org}
+  - run: {recipe: press_done}
+  - assert_element: {target: reset_complete}
+  - assert_element:
+      filter: Reset request simulated.
+      label: Reset request simulated. This demo does not send email or change your password.
+      source: native
+  - tap_element: {target: back_to_login}
+  - assert_element: {target: welcome}
+  - reset_fields: {}
+  - run: {recipe: login}
+  - note_limitation: {message: Sequential XCTest requests do not reliably capture the brief disabled state during reset.}
+  - screenshot: {path: workspace.png}

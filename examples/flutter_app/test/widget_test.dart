@@ -69,6 +69,14 @@ void main() {
     expect(find.text('A fresh start, Alex.'), findsOneWidget);
     await tapVisible(tester, find.text('Choose your most important task'));
     expect(find.text('2/3'), findsOneWidget);
+    final completedTask = tester.widget<Text>(
+      find.text('Choose your most important task'),
+    );
+    expect(completedTask.style?.decoration, TextDecoration.lineThrough);
+    final progress = tester.widget<LinearProgressIndicator>(
+      find.byType(LinearProgressIndicator),
+    );
+    expect(progress.value, 2 / 3);
     await tapVisible(tester, find.text('View your profile'));
     expect(find.text('Alex Lane'), findsOneWidget);
     await tapVisible(tester, find.byKey(const ValueKey('sign-out-button')));

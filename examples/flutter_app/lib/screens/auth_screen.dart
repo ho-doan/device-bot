@@ -375,8 +375,10 @@ class _AuthScreenState extends State<AuthScreen> {
                     const SizedBox(height: 8),
                     const Text('A ready-to-use workspace. No account needed.'),
                     const SizedBox(height: 12),
-                    const SelectableText(
-                      '${DemoSession.demoEmail}\n${DemoSession.demoPassword}',
+                    const SelectionArea(
+                      child: Text(
+                        '${DemoSession.demoEmail}\n${DemoSession.demoPassword}',
+                      ),
                     ),
                     const SizedBox(height: 12),
                     IdentifiedControl(

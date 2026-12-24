@@ -73,6 +73,9 @@ npx playwright show-report playwright-report
 npx playwright show-report playwright-report-flutter-web
 ```
 
+See [Flutter Web coverage](automation_test/flutter-web-coverage.md) for the
+rest of IT-02 through IT-09, the semantics lints and runtime checks.
+
 ### Same smoke through Device Bot
 
 Start Vite separately with `npm run dev -- --host 127.0.0.1 --port 5173 --strictPort`.

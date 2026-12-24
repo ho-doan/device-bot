@@ -6,6 +6,7 @@ import 'package:accessibility_lint/src/web_control_identifier.dart';
 import 'package:accessibility_lint/src/web_heading_semantics.dart';
 import 'package:accessibility_lint/src/web_live_region_role.dart';
 import 'package:accessibility_lint/src/web_navigation_landmark.dart';
+import 'package:accessibility_lint/src/web_selectable_text.dart';
 import 'package:analyzer_testing/analysis_rule/analysis_rule.dart';
 import 'package:test_reflective_loader/test_reflective_loader.dart';
 
@@ -17,6 +18,7 @@ void main() {
     defineReflectiveTests(WebNavigationLandmarkTest);
     defineReflectiveTests(WebLiveRegionRoleTest);
     defineReflectiveTests(WebButtonProgressSemanticsTest);
+    defineReflectiveTests(WebSelectableTextTest);
   });
 }
 
@@ -48,6 +50,14 @@ class TextStyle {
 class Text {
   const Text(String text, {TextStyle? style});
   const Text.rich(TextSpan text, {TextStyle? style});
+}
+
+class SelectableText {
+  const SelectableText(String text);
+}
+
+class SelectionArea {
+  const SelectionArea({required Object child});
 }
 
 class TextSpan {
@@ -117,6 +127,31 @@ import 'package:flutter/material.dart';
 const pageTitle = TextStyle(fontSize: 32, fontWeight: 700);
 ''');
     super.setUp();
+  }
+}
+
+@reflectiveTest
+class WebSelectableTextTest extends FlutterRuleTest {
+  @override
+  void setUp() {
+    rule = WebSelectableText();
+    super.setUp();
+  }
+
+  Future<void> test_reportsSelectableText() async {
+    final source =
+        '''
+${FlutterRuleTest.flutterImport}Object build() => const SelectableText('Account email');
+''';
+    await assertDiagnostics(source, [
+      lint(source.indexOf('SelectableText'), 14),
+    ]);
+  }
+
+  Future<void> test_acceptsSelectionAreaWithText() async {
+    await assertNoDiagnostics('''
+${FlutterRuleTest.flutterImport}Object build() => const SelectionArea(child: Text('Account email'));
+''');
   }
 }
 

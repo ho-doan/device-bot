@@ -15,6 +15,7 @@ plugins:
       web_navigation_landmark: true
       web_live_region_role: true
       web_button_progress_semantics: true
+      web_selectable_text: true
 ```
 
 Adjust the path relative to the consumer's `analysis_options.yaml`. Run
@@ -30,6 +31,7 @@ configuration. The plugin is loaded separately from the app's Pub dependencies.
 | `web_navigation_landmark` | Wrap navigation rails, bars and drawers in a named `SemanticsRole.navigation` landmark so browser users and tests can locate the region. The rule recognizes direct semantic wrappers. |
 | `web_live_region_role` | Choose an explicit role such as alert for urgent errors or status for non-urgent updates. Flutter's alert and status roles already announce updates, so omit `liveRegion: true` when using those roles. |
 | `web_button_progress_semantics` | Review a progress indicator inside a button. A decorative spinner should leave the button's role and disabled state in the accessibility tree. |
+| `web_selectable_text` | Review read-only `SelectableText` on the web. Where browser text access matters, test whether `SelectionArea` with `Text` preserves both selection and readable text. |
 
 Flutter Web exposes a Semantics identifier as `flt-semantics-identifier`.
 In a Flutter Playwright project, set `use.testIdAttribute` to that attribute

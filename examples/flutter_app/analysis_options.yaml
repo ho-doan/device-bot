@@ -19,6 +19,7 @@ plugins:
       web_navigation_landmark: true
       web_live_region_role: true
       web_button_progress_semantics: true
+      web_selectable_text: true
 
 linter:
   # The lint rules applied to this project can be customized in the

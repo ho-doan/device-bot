@@ -7,6 +7,7 @@ import 'src/web_control_identifier.dart';
 import 'src/web_heading_semantics.dart';
 import 'src/web_live_region_role.dart';
 import 'src/web_navigation_landmark.dart';
+import 'src/web_selectable_text.dart';
 
 final plugin = AccessibilityLint();
 
@@ -22,5 +23,6 @@ class AccessibilityLint extends Plugin {
     registry.registerLintRule(WebNavigationLandmark());
     registry.registerLintRule(WebLiveRegionRole());
     registry.registerLintRule(WebButtonProgressSemantics());
+    registry.registerLintRule(WebSelectableText());
   }
 }

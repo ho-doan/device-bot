@@ -418,7 +418,7 @@ class AccountScreen extends StatelessWidget {
                 child: Text('Alex Lane', style: theme.textTheme.headlineSmall),
               ),
               const SizedBox(height: 8),
-              const SelectableText(DemoSession.demoEmail),
+              const SelectionArea(child: Text(DemoSession.demoEmail)),
               const SizedBox(height: 24),
               const Divider(),
               const SizedBox(height: 16),

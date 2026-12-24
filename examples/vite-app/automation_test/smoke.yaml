@@ -1,0 +1,12 @@
+version: 2
+name: orbit_vite_smoke
+steps:
+  - call_tool:
+      name: mobile_boot_device
+      arguments: {deviceId: 'chrome:browser'}
+  - select_device: '${device}'
+  - launch_app: {app_id: '${app_id}'}
+  - assert_element: {label: 'Welcome back.'}
+  - tap_element: {resource_id: demo-button, scroll_into_view: true}
+  - assert_element: {label: 'A fresh start, Alex.'}
+  - screenshot: {path: workspace.png}

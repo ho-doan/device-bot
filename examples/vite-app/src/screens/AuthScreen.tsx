@@ -87,7 +87,7 @@ export function AuthScreen({ resetPassword = false }: { resetPassword?: boolean 
               </button>
             </div>
           ) : (
-            <form onSubmit={onSubmit} autoComplete="on">
+            <form noValidate onSubmit={onSubmit} autoComplete="on">
               <div className="eyebrow">
                 {resetPassword ? 'LET’S GET YOU BACK' : 'YOUR SPACE TO FOCUS'}
               </div>

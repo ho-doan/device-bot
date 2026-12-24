@@ -464,20 +464,6 @@ input:disabled {
   flex: 1;
 }
 
-@media (min-width: 800px) {
-  .rail {
-    display: flex;
-  }
-
-  .bottom-nav {
-    display: none;
-  }
-
-  .workspace {
-    padding: 40px;
-  }
-}
-
 .nav-item {
   border: 0;
   background: transparent;
@@ -565,6 +551,20 @@ input:disabled {
 .bottom-nav .nav-item {
   flex: 1;
   width: auto;
+}
+
+@media (min-width: 800px) {
+  .rail {
+    display: flex;
+  }
+
+  .bottom-nav {
+    display: none;
+  }
+
+  .workspace {
+    padding: 40px;
+  }
 }
 
 .center-page {

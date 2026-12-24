@@ -26,6 +26,7 @@ pub(super) struct NativeAxAttributes {
     pub(super) windows: CFStringRef,
     pub(super) children: CFStringRef,
     pub(super) role: CFStringRef,
+    identifier: CFStringRef,
     pub(super) title: CFStringRef,
     pub(super) description: CFStringRef,
     pub(super) value: CFStringRef,
@@ -43,6 +44,7 @@ impl NativeAxAttributes {
             windows: native_cf_string("AXWindows")?,
             children: native_cf_string("AXChildren")?,
             role: native_cf_string("AXRole")?,
+            identifier: native_cf_string("AXIdentifier")?,
             title: native_cf_string("AXTitle")?,
             description: native_cf_string("AXDescription")?,
             value: native_cf_string("AXValue")?,
@@ -62,6 +64,7 @@ impl Drop for NativeAxAttributes {
             self.windows,
             self.children,
             self.role,
+            self.identifier,
             self.title,
             self.description,
             self.value,
@@ -299,6 +302,10 @@ pub(super) fn native_collect_elements(
         .element_type
         .is_none_or(|kind| element_type == Some(kind))
     {
+        // TODO: Recheck Flutter macOS native locators once the engine exposes
+        // Semantics.identifier as AXIdentifier. https://github.com/flutter/flutter/issues/196631
+        let resource_id = native_string_attribute(element, attributes.identifier)
+            .filter(|identifier| !identifier.trim().is_empty());
         let title =
             native_string_attribute(element, attributes.title).and_then(|value| non_empty(&value));
         let value = native_string_attribute(element, attributes.value);
@@ -309,6 +316,7 @@ pub(super) fn native_collect_elements(
             element_fields_match_filter(
                 [
                     Some(&role),
+                    resource_id.as_deref(),
                     text.as_deref(),
                     description.as_deref(),
                     value.as_deref(),
@@ -334,7 +342,7 @@ pub(super) fn native_collect_elements(
                     ));
             elements.push(UiElement {
                 class_name: role,
-                resource_id: None,
+                resource_id,
                 text,
                 content_description: description,
                 bounds: robot_core::Bounds {

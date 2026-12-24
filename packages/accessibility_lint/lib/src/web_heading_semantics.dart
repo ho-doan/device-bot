@@ -12,12 +12,12 @@ class WebHeadingSemantics extends AnalysisRule {
   WebHeadingSemantics()
     : super(
         name: code.lowerCaseName,
-        description: 'Exposes themed headings to Flutter Web semantics.',
+        description: 'Reviews text that may need heading semantics.',
       );
 
   static const code = LintCode(
     'web_heading_semantics',
-    'This Text uses a heading style without heading semantics.',
+    'Review whether this styled text needs heading semantics.',
     correctionMessage:
         'If this text is a heading, wrap it in Semantics(header: true, headingLevel: ..., child: ...) and choose its level in the page hierarchy.',
   );
@@ -31,24 +31,47 @@ class WebHeadingSemantics extends AnalysisRule {
     RuleContext context,
   ) {
     if (context.isInLibDir) {
-      registry.addInstanceCreationExpression(this, _HeadingVisitor(this));
+      registry.addInstanceCreationExpression(
+        this,
+        _HeadingVisitor(this, context),
+      );
     }
   }
 }
 
 class _HeadingVisitor extends SimpleAstVisitor<void> {
-  _HeadingVisitor(this.rule);
+  _HeadingVisitor(this.rule, this.context);
 
   final WebHeadingSemantics rule;
+  final RuleContext context;
+
+  late final _initializers = _StyleInitializers(context.allUnits).values;
 
   @override
   void visitInstanceCreationExpression(InstanceCreationExpression node) {
-    if (!isFlutterWidget(node, 'Text') ||
-        !_usesHeadingStyle(namedArgument(node, 'style'))) {
+    if (!isFlutterWidget(node, 'Text') && !isFlutterWidget(node, 'RichText')) {
       return;
     }
     if (semanticsWrappers(node).any(_declaresHeading)) return;
-    rule.reportAtNode(node.constructorName);
+    if (_hasHeadingSignal(namedArgument(node, 'style'), {}) ||
+        _richTextHasHeadingSignal(node)) {
+      rule.reportAtNode(node.constructorName);
+    }
+  }
+
+  bool _richTextHasHeadingSignal(InstanceCreationExpression node) {
+    Expression? span;
+    if (isFlutterWidget(node, 'RichText')) {
+      span = namedArgument(node, 'text');
+    } else if (node.constructorName.name?.name == 'rich') {
+      final arguments = node.argumentList.arguments;
+      if (arguments.isNotEmpty) {
+        span = arguments.first.argumentExpression.unParenthesized;
+      }
+    }
+    return span is InstanceCreationExpression &&
+        isFlutterWidget(span, 'TextSpan') &&
+        _hasHeadingSignal(namedArgument(span, 'style'), {});
   }
 
   bool _declaresHeading(InstanceCreationExpression wrapper) {
@@ -62,10 +85,39 @@ class _HeadingVisitor extends SimpleAstVisitor<void> {
             level.value! <= 6);
   }
 
-  bool _usesHeadingStyle(Expression? expression) {
+  bool _hasHeadingSignal(
+    Expression? expression,
+    Set<VariableElement> visiting,
+  ) {
+    if (expression is InstanceCreationExpression) {
+      return isFlutterWidget(expression, 'TextStyle') &&
+          _hasTypographyOverride(expression.argumentList);
+    }
+    if (expression is MethodInvocation) {
+      final method = expression.methodName.element;
+      if (method is MethodElement &&
+          method.name == 'copyWith' &&
+          method.enclosingElement?.name == 'TextStyle' &&
+          isFlutterLibrary(method.library)) {
+        return _hasTypographyOverride(expression.argumentList) ||
+            _hasHeadingSignal(expression.target?.unParenthesized, visiting);
+      }
+    }
+    if (expression is ConditionalExpression) {
+      return _hasHeadingSignal(
+            expression.thenExpression.unParenthesized,
+            visiting,
+          ) ||
+          _hasHeadingSignal(
+            expression.elseExpression.unParenthesized,
+            visiting,
+          );
+    }
+
     final accessor = switch (expression) {
       PropertyAccess(:final propertyName) => propertyName,
       PrefixedIdentifier(:final identifier) => identifier,
+      SimpleIdentifier() => expression,
       _ => null,
     };
 
@@ -80,10 +132,53 @@ class _HeadingVisitor extends SimpleAstVisitor<void> {
         'displayLarge',
         'displayMedium',
         'displaySmall',
+        'titleLarge',
+        'titleMedium',
+        'titleSmall',
       }.contains(accessor?.name);
     }
-    return expression is MethodInvocation &&
-        expression.methodName.name == 'copyWith' &&
-        _usesHeadingStyle(expression.target?.unParenthesized);
+
+    final variable = switch (element) {
+      GetterElement(:final variable) => variable,
+      VariableElement() => element,
+      _ => null,
+    };
+    if (variable == null || !visiting.add(variable)) return false;
+    try {
+      final initializer =
+          _initializers[variable] ?? variable.constantInitializer;
+      return _hasHeadingSignal(initializer?.unParenthesized, visiting);
+    } finally {
+      visiting.remove(variable);
+    }
+  }
+
+  bool _hasTypographyOverride(ArgumentList arguments) {
+    return const ['fontSize', 'fontWeight'].any((name) {
+      final value = namedArgumentIn(arguments, name);
+      return value != null && value is! NullLiteral;
+    });
+  }
+}
+
+class _StyleInitializers extends RecursiveAstVisitor<void> {
+  _StyleInitializers(List<RuleContextUnit> units) {
+    for (final unit in units) {
+      unit.unit.accept(this);
+    }
+  }
+
+  final values = <VariableElement, Expression>{};
+
+  @override
+  void visitVariableDeclaration(VariableDeclaration node) {
+    final variable = node.declaredFragment?.element;
+    final initializer = node.initializer;
+    if (variable != null &&
+        initializer != null &&
+        (node.isFinal || node.isConst)) {
+      values[variable] = initializer;
+    }
+    super.visitVariableDeclaration(node);
   }
 }

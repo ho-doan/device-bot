@@ -30,15 +30,26 @@ class WidgetsFlutterBinding {
 
 class TextTheme {
   TextStyle? get headlineLarge => null;
+  TextStyle? get titleLarge => null;
   TextStyle? get bodyLarge => null;
 }
 
 class TextStyle {
-  TextStyle copyWith() => this;
+  const TextStyle({double? fontSize, int? fontWeight, int? color});
+  TextStyle copyWith({double? fontSize, int? fontWeight}) => this;
 }
 
 class Text {
   const Text(String text, {TextStyle? style});
+  const Text.rich(TextSpan text, {TextStyle? style});
+}
+
+class TextSpan {
+  const TextSpan({required String text, TextStyle? style});
+}
+
+class RichText {
+  const RichText({required TextSpan text});
 }
 
 class FilledButton {
@@ -71,6 +82,11 @@ class Column {
 class IdentifiedControl {
   const IdentifiedControl({required String identifier, required Object child});
 }
+''');
+    newPackage('design').addFile('lib/styles.dart', '''
+import 'package:flutter/material.dart';
+
+const pageTitle = TextStyle(fontSize: 32, fontWeight: 700);
 ''');
     super.setUp();
   }
@@ -128,7 +144,75 @@ ${FlutterRuleTest.flutterImport}Object build(TextTheme theme) => Column(children
   Semantics(headingLevel: 1, child: Text('Heading', style: theme.headlineLarge)),
   Semantics(header: true, child: Text('Another heading', style: theme.headlineLarge)),
   Text('Body', style: theme.bodyLarge),
+  const Text('Color only', style: TextStyle(color: 0)),
+  const Text('Inherited typography', style: TextStyle(fontSize: null)),
 ]);
+''');
+  }
+
+  Future<void> test_reportsMaterialTitle() async {
+    final source =
+        '''
+${FlutterRuleTest.flutterImport}Object build(TextTheme theme) =>
+    Text('Section title', style: theme.titleLarge);
+''';
+    await assertDiagnostics(source, [lint(source.indexOf('Text('), 4)]);
+  }
+
+  Future<void> test_reportsCustomStyleAndCopyWith() async {
+    final source =
+        '''
+${FlutterRuleTest.flutterImport}Object build(TextTheme theme) => Column(children: [
+  Text('Inline heading', style: TextStyle(fontSize: 32, fontWeight: 700)),
+  Text('Custom heading', style: theme.bodyLarge?.copyWith(fontSize: 28)),
+]);
+''';
+    await assertDiagnostics(source, [
+      lint(source.indexOf("Text('Inline"), 4),
+      lint(source.indexOf("Text('Custom"), 4),
+    ]);
+  }
+
+  Future<void> test_followsLocalAndImportedStyles() async {
+    final source =
+        '''
+${FlutterRuleTest.flutterImport}import 'package:design/styles.dart' as design;
+
+Object build(TextTheme theme, bool useDesign) {
+  final sectionStyle = theme.titleLarge;
+  final style = useDesign ? design.pageTitle : sectionStyle;
+  return Column(children: [
+    Text('Local alias', style: style),
+    const Text('Imported constant', style: design.pageTitle),
+  ]);
+}
+''';
+    await assertDiagnostics(source, [
+      lint(source.indexOf("Text('Local"), 4),
+      lint(source.indexOf("Text('Imported"), 4),
+    ]);
+  }
+
+  Future<void> test_reportsStyledRichText() async {
+    final source =
+        '''
+${FlutterRuleTest.flutterImport}Object build() => const Column(children: [
+  Text.rich(TextSpan(text: 'Title', style: TextStyle(fontSize: 32))),
+  RichText(text: TextSpan(text: 'Subtitle', style: TextStyle(fontWeight: 700))),
+]);
+''';
+    await assertDiagnostics(source, [
+      lint(source.indexOf('Text.rich'), 9),
+      lint(source.indexOf('RichText('), 8),
+    ]);
+  }
+
+  Future<void> test_acceptsExplicitSemanticsOnCustomHeading() async {
+    await assertNoDiagnostics('''
+${FlutterRuleTest.flutterImport}Object build() => const Semantics(
+  headingLevel: 2,
+  child: Text('Custom heading', style: TextStyle(fontSize: 32)),
+);
 ''');
   }
 }

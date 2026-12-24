@@ -169,11 +169,14 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        Text(
-          'A fresh start, Alex.',
-          style: theme.textTheme.headlineLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-            letterSpacing: -1,
+        Semantics(
+          headingLevel: 1,
+          child: Text(
+            'A fresh start, Alex.',
+            style: theme.textTheme.headlineLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              letterSpacing: -1,
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -200,11 +203,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: scheme.onPrimaryContainer,
               ),
               const SizedBox(height: 20),
-              Text(
-                'Find your flow.',
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  color: scheme.onPrimaryContainer,
-                  fontWeight: FontWeight.w600,
+              Semantics(
+                headingLevel: 2,
+                child: Text(
+                  'Find your flow.',
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    color: scheme.onPrimaryContainer,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -372,10 +378,13 @@ class AccountScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Your account',
-          style: theme.textTheme.headlineLarge?.copyWith(
-            fontWeight: FontWeight.w700,
+        Semantics(
+          headingLevel: 1,
+          child: Text(
+            'Your account',
+            style: theme.textTheme.headlineLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -390,7 +399,10 @@ class AccountScreen extends StatelessWidget {
                 child: Text('AL', style: TextStyle(fontSize: 24)),
               ),
               const SizedBox(height: 20),
-              Text('Alex Lane', style: theme.textTheme.headlineSmall),
+              Semantics(
+                headingLevel: 2,
+                child: Text('Alex Lane', style: theme.textTheme.headlineSmall),
+              ),
               const SizedBox(height: 8),
               const SelectableText(DemoSession.demoEmail),
               const SizedBox(height: 24),

@@ -16,8 +16,11 @@ bool isFlutterWidget(InstanceCreationExpression node, String name) {
   return widget?.name == name && isFlutterLibrary(widget?.library);
 }
 
-Expression? namedArgument(InstanceCreationExpression node, String name) {
-  for (final argument in node.argumentList.arguments) {
+Expression? namedArgument(InstanceCreationExpression node, String name) =>
+    namedArgumentIn(node.argumentList, name);
+
+Expression? namedArgumentIn(ArgumentList arguments, String name) {
+  for (final argument in arguments.arguments) {
     if (argument is NamedArgument && argument.name.lexeme == name) {
       return argument.argumentExpression.unParenthesized;
     }

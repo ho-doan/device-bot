@@ -138,7 +138,13 @@ class _AuthScreenState extends State<AuthScreen> {
         children: [
           Icon(Icons.mark_email_read_outlined, size: 48, color: scheme.primary),
           const SizedBox(height: 24),
-          Text('You’re all set.', style: theme.textTheme.headlineLarge),
+          Semantics(
+            headingLevel: 1,
+            child: Text(
+              'You’re all set.',
+              style: theme.textTheme.headlineLarge,
+            ),
+          ),
           const SizedBox(height: 12),
           const Text(
             'Reset request simulated. This demo does not send email or change your password.',
@@ -171,11 +177,16 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            Text(
-              widget.resetPassword ? 'Forgot your password?' : 'Welcome back.',
-              style: theme.textTheme.headlineLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: -1.2,
+            Semantics(
+              headingLevel: 1,
+              child: Text(
+                widget.resetPassword
+                    ? 'Forgot your password?'
+                    : 'Welcome back.',
+                style: theme.textTheme.headlineLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -1.2,
+                ),
               ),
             ),
             const SizedBox(height: 12),

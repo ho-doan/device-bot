@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:go_router/go_router.dart';
 import 'package:device_bot_flutter/device_bot_flutter.dart';
 
+import 'identified_control.dart';
 import 'screens/auth_screen.dart';
 import 'screens/workspace_screen.dart';
 import 'session.dart';
@@ -9,13 +11,19 @@ import 'theme.dart';
 
 Future<void> main() async {
   await DeviceBotFlutter.start();
-  runApp(const OrbitApp());
+  final semantics = WidgetsFlutterBinding.ensureInitialized().ensureSemantics();
+  runApp(OrbitApp._withSemantics(semantics));
 }
 
 class OrbitApp extends StatefulWidget {
-  const OrbitApp({super.key, this.initialLocation});
+  const OrbitApp({super.key, this.initialLocation}) : _semantics = null;
+
+  const OrbitApp._withSemantics(SemanticsHandle semantics)
+    : initialLocation = null,
+      _semantics = semantics;
 
   final String? initialLocation;
+  final SemanticsHandle? _semantics;
 
   @override
   State<OrbitApp> createState() => _OrbitAppState();
@@ -96,9 +104,12 @@ class _OrbitAppState extends State<OrbitApp> {
             children: [
               const Text('This page is outside your orbit.'),
               const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () => context.goNamed('home'),
-                child: const Text('Back to home'),
+              IdentifiedControl(
+                identifier: 'back-to-home-button',
+                child: FilledButton(
+                  onPressed: () => context.goNamed('home'),
+                  child: const Text('Back to home'),
+                ),
               ),
             ],
           ),
@@ -111,6 +122,7 @@ class _OrbitAppState extends State<OrbitApp> {
   void dispose() {
     _router.dispose();
     _session.dispose();
+    widget._semantics?.dispose();
     super.dispose();
   }
 

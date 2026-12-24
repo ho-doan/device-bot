@@ -22,7 +22,7 @@ configuration. The plugin is loaded separately from the app's Pub dependencies.
 | Diagnostic | Suggestion |
 | --- | --- |
 | `enable_web_semantics` | For a web build that needs accessible nodes on startup, activate semantics before `runApp` and retain the handle. This rule looks for direct Flutter calls in `main`. Activation through a helper or conditional flow needs manual review. |
-| `web_heading_semantics` | When `Text` uses a Material headline or display style, check whether it should have a semantic heading level. Choose the level based on the page's structure. |
+| `web_heading_semantics` | Review heading semantics for `Text` and `RichText` using Material headline, display or title styles. The rule also flags an explicit `fontSize` or `fontWeight` in `TextStyle` and `copyWith`, including on a root rich-text span. |
 | `web_control_identifier` | Give supported buttons, inputs, switches and checkboxes a stable `Semantics.identifier`. The rule recognizes direct semantic wrappers, `MergeSemantics` and the Orbit example's `IdentifiedControl`. An ID on the enclosing form or a Flutter `ValueKey` alone does not identify the control in the web DOM. |
 
 Flutter Web exposes a Semantics identifier as `flt-semantics-identifier`.
@@ -30,6 +30,13 @@ In a Flutter Playwright project, set `use.testIdAttribute` to that attribute
 for `getByTestId`. Use stable unique values for controls on the same screen.
 Check the browser's accessibility tree to confirm roles and IDs. The lints
 cannot establish that dynamic IDs are unique or that interactions match HTML.
+
+The heading rule follows final and const style aliases in the same library and
+reads imported constant styles when the analyzer can resolve them. Changes to
+color or decoration alone do not trigger the rule. An info diagnostic requests
+a review. The same typography can be used for headings, counters, logos and
+labels. Headings styled through inherited typography or runtime functions still
+need manual review.
 
 Run `dart pub get`, `dart analyze` and `dart test` in this package to check
 the plugin.

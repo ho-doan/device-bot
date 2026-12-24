@@ -25,4 +25,5 @@ dist-ssr
 
 # Playwright
 /playwright-report/
+/playwright-report-flutter-web/
 /test-results/

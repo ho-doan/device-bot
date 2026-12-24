@@ -12,6 +12,7 @@ plugins:
       enable_web_semantics: true
       web_heading_semantics: true
       web_control_identifier: true
+      web_navigation_landmark: true
 ```
 
 Adjust the path relative to the consumer's `analysis_options.yaml`. Run
@@ -24,6 +25,7 @@ configuration. The plugin is loaded separately from the app's Pub dependencies.
 | `enable_web_semantics` | For a web build that needs accessible nodes on startup, activate semantics before `runApp` and retain the handle. This rule looks for direct Flutter calls in `main`. Activation through a helper or conditional flow needs manual review. |
 | `web_heading_semantics` | Review heading semantics for `Text` and `RichText` using Material headline, display or title styles. The rule also flags an explicit `fontSize` or `fontWeight` in `TextStyle` and `copyWith`, including on a root rich-text span. |
 | `web_control_identifier` | Give supported buttons, inputs, switches and checkboxes a stable `Semantics.identifier`. The rule recognizes direct semantic wrappers, `MergeSemantics` and the Orbit example's `IdentifiedControl`. An ID on the enclosing form or a Flutter `ValueKey` alone does not identify the control in the web DOM. |
+| `web_navigation_landmark` | Wrap navigation rails, bars and drawers in a named `SemanticsRole.navigation` landmark so browser users and tests can locate the region. The rule recognizes direct semantic wrappers. |
 
 Flutter Web exposes a Semantics identifier as `flt-semantics-identifier`.
 In a Flutter Playwright project, set `use.testIdAttribute` to that attribute

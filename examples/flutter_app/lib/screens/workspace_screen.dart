@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsRole;
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -51,35 +53,41 @@ class WorkspaceShell extends StatelessWidget {
           child: Row(
             children: [
               if (wide) ...[
-                NavigationRail(
-                  selectedIndex: account ? 1 : 0,
-                  onDestinationSelected: navigate,
-                  labelType: NavigationRailLabelType.all,
-                  destinations: const [
-                    NavigationRailDestination(
-                      icon: Icon(Icons.grid_view_outlined),
-                      selectedIcon: Icon(Icons.grid_view_rounded),
-                      label: Text('Overview'),
-                    ),
-                    NavigationRailDestination(
-                      icon: Icon(Icons.person_outline),
-                      selectedIcon: Icon(Icons.person),
-                      label: Text('Account'),
-                    ),
-                  ],
-                  trailing: Expanded(
-                    child: Align(
-                      alignment: Alignment.bottomCenter,
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 24),
-                        child: MergeSemantics(
-                          child: Semantics(
-                            identifier: 'rail-sign-out-button',
-                            child: IconButton(
-                              key: const ValueKey('rail-sign-out-button'),
-                              tooltip: 'Sign out',
-                              onPressed: session.signOut,
-                              icon: const Icon(Icons.logout_rounded),
+                Semantics(
+                  container: true,
+                  explicitChildNodes: true,
+                  role: SemanticsRole.navigation,
+                  label: 'Workspace',
+                  child: NavigationRail(
+                    selectedIndex: account ? 1 : 0,
+                    onDestinationSelected: navigate,
+                    labelType: NavigationRailLabelType.all,
+                    destinations: const [
+                      NavigationRailDestination(
+                        icon: Icon(Icons.grid_view_outlined),
+                        selectedIcon: Icon(Icons.grid_view_rounded),
+                        label: Text('Overview'),
+                      ),
+                      NavigationRailDestination(
+                        icon: Icon(Icons.person_outline),
+                        selectedIcon: Icon(Icons.person),
+                        label: Text('Account'),
+                      ),
+                    ],
+                    trailing: Expanded(
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 24),
+                          child: MergeSemantics(
+                            child: Semantics(
+                              identifier: 'rail-sign-out-button',
+                              child: IconButton(
+                                key: const ValueKey('rail-sign-out-button'),
+                                tooltip: 'Sign out',
+                                onPressed: session.signOut,
+                                icon: const Icon(Icons.logout_rounded),
+                              ),
                             ),
                           ),
                         ),
@@ -97,19 +105,25 @@ class WorkspaceShell extends StatelessWidget {
         ),
         bottomNavigationBar: wide
             ? null
-            : NavigationBar(
-                selectedIndex: account ? 1 : 0,
-                onDestinationSelected: navigate,
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.grid_view_outlined),
-                    label: 'Overview',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.person_outline),
-                    label: 'Account',
-                  ),
-                ],
+            : Semantics(
+                container: true,
+                explicitChildNodes: true,
+                role: SemanticsRole.navigation,
+                label: 'Workspace',
+                child: NavigationBar(
+                  selectedIndex: account ? 1 : 0,
+                  onDestinationSelected: navigate,
+                  destinations: const [
+                    NavigationDestination(
+                      icon: Icon(Icons.grid_view_outlined),
+                      label: 'Overview',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.person_outline),
+                      label: 'Account',
+                    ),
+                  ],
+                ),
               ),
       );
     },

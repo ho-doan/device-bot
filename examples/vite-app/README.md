@@ -45,6 +45,34 @@ and return to Account. This suite does not exercise the native IME or count
 duplicate requests. Failures retain a screenshot and trace. Reports can contain
 the fixture credentials.
 
+### Compare IT-01 on Vite and Flutter Web
+
+Both tests find the login and workspace headings by role, check the initial
+task count, and assert one Workspace landmark at 800 and 799 px. Both call
+`getByTestId()` for the desktop Sign out button.
+
+| | [Vite case](automation_test/orbit.e2e.ts) | [Flutter Web case](automation_test/orbit.flutter.ts) |
+| --- | --- | --- |
+| Login route | `/login` | `/#/login` |
+| Attribute used by `getByTestId()` | `data-testid` | `flt-semantics-identifier` |
+| ID passed to `getByTestId()` | `rail-sign-out-control` | `rail-sign-out-button` |
+
+The [React component](src/screens/Workspace.tsx) sets `data-testid` in JSX.
+The [Flutter widget](../flutter_app/lib/screens/workspace_screen.dart) sets
+`Semantics.identifier`, which Flutter exposes in its web accessibility tree.
+The [Flutter Playwright config](playwright.flutter.config.ts) selects that
+attribute. [Flutter identifier reference](https://api.flutter.dev/flutter/semantics/SemanticsProperties/identifier.html)
+
+Run from this directory after installing the Playwright dependencies above.
+
+```sh
+(cd ../flutter_app && flutter build web --release --no-web-resources-cdn --output=build/playwright-flutter-web)
+npm run test:e2e -- --grep IT-01 --workers=2 --repeat-each=3 --trace on --output=test-results/vite-it01
+npm run test:e2e:flutter -- --grep IT-01 --workers=2 --repeat-each=3 --trace on
+npx playwright show-report playwright-report
+npx playwright show-report playwright-report-flutter-web
+```
+
 ### Same smoke through Device Bot
 
 Start Vite separately with `npm run dev -- --host 127.0.0.1 --port 5173 --strictPort`.

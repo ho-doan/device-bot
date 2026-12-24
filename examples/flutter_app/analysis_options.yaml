@@ -16,6 +16,7 @@ plugins:
       enable_web_semantics: true
       web_heading_semantics: true
       web_control_identifier: true
+      web_navigation_landmark: true
 
 linter:
   # The lint rules applied to this project can be customized in the

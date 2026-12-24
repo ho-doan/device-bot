@@ -19,5 +19,10 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "automation_test/*.e2e.ts"]
+  "include": [
+    "vite.config.ts",
+    "playwright*.config.ts",
+    "automation_test/*.e2e.ts",
+    "automation_test/*.flutter.ts"
+  ]
 }

@@ -3,6 +3,7 @@
 import 'package:accessibility_lint/src/enable_web_semantics.dart';
 import 'package:accessibility_lint/src/web_control_identifier.dart';
 import 'package:accessibility_lint/src/web_heading_semantics.dart';
+import 'package:accessibility_lint/src/web_navigation_landmark.dart';
 import 'package:analyzer_testing/analysis_rule/analysis_rule.dart';
 import 'package:test_reflective_loader/test_reflective_loader.dart';
 
@@ -11,6 +12,7 @@ void main() {
     defineReflectiveTests(EnableWebSemanticsTest);
     defineReflectiveTests(WebHeadingSemanticsTest);
     defineReflectiveTests(WebControlIdentifierTest);
+    defineReflectiveTests(WebNavigationLandmarkTest);
   });
 }
 
@@ -48,6 +50,16 @@ class TextSpan {
   const TextSpan({required String text, TextStyle? style});
 }
 
+enum SemanticsRole { navigation, main }
+
+class NavigationRail {
+  const NavigationRail();
+}
+
+class NavigationBar {
+  const NavigationBar();
+}
+
 class RichText {
   const RichText({required TextSpan text});
 }
@@ -67,6 +79,8 @@ class Semantics {
     String? identifier,
     bool? header,
     int? headingLevel,
+    SemanticsRole? role,
+    String? label,
   });
 }
 
@@ -89,6 +103,39 @@ import 'package:flutter/material.dart';
 const pageTitle = TextStyle(fontSize: 32, fontWeight: 700);
 ''');
     super.setUp();
+  }
+}
+
+@reflectiveTest
+class WebNavigationLandmarkTest extends FlutterRuleTest {
+  @override
+  void setUp() {
+    rule = WebNavigationLandmark();
+    super.setUp();
+  }
+
+  Future<void> test_reportsMissingAndUnnamedLandmarks() async {
+    final source =
+        '''
+${FlutterRuleTest.flutterImport}Object build() => const Column(children: [
+  NavigationRail(),
+  Semantics(role: SemanticsRole.navigation, label: ' ', child: NavigationBar()),
+]);
+''';
+    await assertDiagnostics(source, [
+      lint(source.indexOf('NavigationRail'), 14),
+      lint(source.indexOf('NavigationBar'), 13),
+    ]);
+  }
+
+  Future<void> test_acceptsNamedNavigationLandmark() async {
+    await assertNoDiagnostics('''
+${FlutterRuleTest.flutterImport}Object build() => const Semantics(
+  role: SemanticsRole.navigation,
+  label: 'Workspace',
+  child: NavigationRail(),
+);
+''');
   }
 }
 

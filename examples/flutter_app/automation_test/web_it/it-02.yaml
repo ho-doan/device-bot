@@ -1,0 +1,18 @@
+version: 2
+name: orbit_web_it_02
+description: Validate empty and invalid credentials, then correct the email.
+steps:
+  - run: {recipe: open_login}
+  - tap_element: {target: submit}
+  - assert_element: {target: invalid_email}
+  - assert_element: {target: empty_password}
+  - assert_element: {target: validation_alert}
+  - fill_field: {target: email, text: not-an-email}
+  - fill_field: {target: password, text: 'Orbit123!', sensitive: true}
+  - tap_element: {target: submit}
+  - assert_element: {target: invalid_email}
+  - assert_absent: {target: empty_password}
+  - fill_field: {target: email, text: alex@orbit.demo}
+  - tap_element: {target: submit}
+  - assert_element: {target: workspace}
+  - screenshot: {path: workspace.png}

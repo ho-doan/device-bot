@@ -1,0 +1,63 @@
+version: 1
+targets:
+  chrome:
+    device: {platform: chrome, state: available}
+selectors:
+  welcome: {filter: Welcome back., label: Welcome back., source: native}
+  workspace: {filter: 'A fresh start, Alex.', label: 'A fresh start, Alex.', source: native}
+  account_name: {filter: Alex Lane, label: Alex Lane, source: native}
+  account_email: {filter: alex@orbit.demo, label: alex@orbit.demo, source: native}
+  email: {filter: email-field, resource_id: email-field, element_type: textField, source: native, require_focus: true, stable_samples: 2, scroll_into_view: true, replace_recipe: replace_text}
+  password: {filter: password-field, resource_id: password-field, element_type: textField, source: native, require_focus: true, stable_samples: 2, scroll_into_view: true, replace_recipe: replace_text}
+  password_toggle: {filter: password-toggle-button, resource_id: password-toggle-button, source: native, scroll_into_view: true}
+  show_password: {filter: password-toggle-button, resource_id: password-toggle-button, label: Show password, source: native}
+  hide_password: {filter: password-toggle-button, resource_id: password-toggle-button, label: Hide password, source: native}
+  submit: {filter: sign-in-button, resource_id: sign-in-button, source: native, scroll_into_view: true}
+  demo: {filter: demo-button, resource_id: demo-button, source: native, stable_samples: 2, scroll_into_view: true}
+  forgot_password: {filter: forgot-password-button, resource_id: forgot-password-button, source: native, scroll_into_view: true}
+  reset: {filter: password-reset-button, resource_id: password-reset-button, source: native, scroll_into_view: true}
+  back_to_login: {filter: back-to-sign-in-button, resource_id: back-to-sign-in-button, source: native, scroll_into_view: true}
+  reset_heading: {filter: 'Forgot your password?', label: 'Forgot your password?', source: native}
+  reset_complete: {filter: 'You’re all set.', label: 'You’re all set.', source: native}
+  invalid_email: {filter: Enter a valid email address., label: Enter a valid email address., class_contains: span, source: native}
+  empty_password: {filter: Enter your password., label: Enter your password., class_contains: span, source: native}
+  validation_alert: {filter: Check the highlighted fields to continue., label: Check the highlighted fields to continue., source: native}
+  rejected: {filter: Email or password is incorrect., label: Email or password is incorrect. Try the demo account below., source: native}
+  overview_tab: {filter: Overview, label: Overview Tab 1 of 2, element_type: button, source: native, scroll_into_view: true}
+  account_tab: {filter: Account, label: Account Tab 2 of 2, element_type: button, source: native, scroll_into_view: true}
+  view_profile: {filter: view-profile-button, resource_id: view-profile-button, source: native, stable_samples: 2, scroll_into_view: true}
+  avatar: {filter: account-avatar-button, resource_id: account-avatar-button, source: native, stable_samples: 2, scroll_into_view: true}
+  sign_out: {filter: sign-out-button, resource_id: sign-out-button, source: native, stable_samples: 3, scroll_into_view: true}
+  task_1: {filter: task-1-checkbox, resource_id: task-1-checkbox, source: native, scroll_into_view: true}
+  task_2: {filter: task-2-checkbox, resource_id: task-2-checkbox, source: native, scroll_into_view: true}
+  task_3: {filter: task-3-checkbox, resource_id: task-3-checkbox, source: native, scroll_into_view: true}
+  viewport: {filter: orbit-viewport, resource_id: orbit-viewport, source: native}
+recipes:
+  open:
+    - call_tool:
+        name: mobile_boot_device
+        arguments: {deviceId: 'chrome:browser'}
+    - select_device: '${device}'
+    - run: {recipe: open_route, with: {route: '${route}'}}
+  open_route:
+    - launch_app: {app_id: '${env:ORBIT_WEB_URL}/#${route}'}
+    - reset_fields: {}
+  open_login:
+    - run: {recipe: open, with: {route: /login}}
+    - assert_element: {target: welcome, timeout_ms: 15000}
+  replace_text:
+    - call_tool:
+        name: mobile_type_keys
+        arguments: {deviceId: '<selected>', text: '', clear: true}
+    - assert_value: {target: '${target}', expected: ''}
+    # Clearing can move focus as Flutter rebuilds its editable semantics node.
+    - focus_field: {target: '${target}'}
+    - type_text: {text: '${text}', sensitive: true}
+  login:
+    - fill_field: {target: email, text: alex@orbit.demo}
+    - fill_field: {target: password, text: 'Orbit123!', sensitive: true}
+    - tap_element: {target: submit}
+    - assert_element: {target: workspace}
+  expect_account:
+    - assert_element: {target: account_name}
+    - assert_element: {target: account_email}

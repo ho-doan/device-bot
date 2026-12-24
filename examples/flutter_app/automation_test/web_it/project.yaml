@@ -1,0 +1,23 @@
+version: 1
+kind: project
+name: orbit-web-it
+flows:
+  - it-01.yaml
+  - it-02.yaml
+  - it-03.yaml
+  - it-04.yaml
+  - it-05.yaml
+  - it-06.yaml
+  - it-07.yaml
+  - it-08.yaml
+  - it-09.yaml
+platforms:
+  web:
+    target: chrome
+    profiles: profiles.yaml
+    prepare:
+      kind: artifact_file
+      path_env: ORBIT_WEB_DIR
+      file_name: web.zip
+      extract: {kind: zip}
+      serve_web: {base_url_env: ORBIT_WEB_URL}

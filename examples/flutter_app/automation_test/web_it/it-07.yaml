@@ -1,0 +1,22 @@
+version: 2
+name: orbit_web_it_07
+description: Reset cancellation and completion preserve the protected Account destination.
+steps:
+  - run: {recipe: open, with: {route: /account}}
+  - assert_element: {target: welcome}
+  - tap_element: {target: forgot_password}
+  - assert_element: {target: reset_heading}
+  - tap_element: {target: back_to_login}
+  - assert_element: {target: welcome}
+  - tap_element: {target: forgot_password}
+  - assert_element: {target: reset_heading}
+  - fill_field: {target: email, text: alex@orbit.demo}
+  - tap_element: {target: reset}
+  - assert_element: {target: reset_complete}
+  - tap_element: {target: back_to_login}
+  - assert_element: {target: welcome}
+  - tap_element: {target: demo}
+  - run: {recipe: expect_account}
+  - note_limitation:
+      message: This flow verifies the protected destination through visible screens. Playwright also checks the decoded from query parameter at each step.
+  - screenshot: {path: account.png}

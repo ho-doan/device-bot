@@ -1,0 +1,26 @@
+version: 2
+name: orbit_web_it_09
+description: Sign out, return to Account on re-login and verify both protected screens.
+steps:
+  - run: {recipe: open_login}
+  - tap_element: {target: demo}
+  - assert_element: {target: workspace}
+  - tap_element: {target: view_profile}
+  - run: {recipe: expect_account}
+  - tap_element: {target: sign_out}
+  - assert_element: {target: welcome}
+  - assert_absent: {target: account_name}
+  - assert_absent: {target: workspace}
+  - tap_element: {target: demo}
+  - run: {recipe: expect_account}
+  - tap_element: {target: sign_out}
+  - assert_element: {target: welcome}
+  - run: {recipe: open_route, with: {route: /home}}
+  - assert_element: {target: welcome}
+  - assert_absent: {target: workspace}
+  - run: {recipe: open_route, with: {route: /account}}
+  - assert_element: {target: welcome}
+  - assert_absent: {target: account_name}
+  - note_limitation:
+      message: The flow verifies protected screens and return to Account through UI. Playwright checks the redirect URL and from query directly.
+  - screenshot: {path: signed-out.png}

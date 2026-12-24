@@ -6,6 +6,9 @@ deadlines and reports. The duplicate `it-*.sh` and shared `support/mcp.sh` have
 been removed. Build/install and per-case fixture preparation remain outside the
 flow, in [the CI wrapper](../ci/README.md).
 
+For the Chrome version of Orbit, see [IT-01 through IT-09 for Device Bot
+Web](web_it/README.md).
+
 ### UI Map action coverage
 
 Run a UI Map with `allButtons`, the exact fixture `resetAppId`, and synthetic

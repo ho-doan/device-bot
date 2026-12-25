@@ -1,0 +1,86 @@
+version: 1
+targets:
+  android:
+    device: {platform: android, state: available}
+    app_id: com.example.flutter_app
+    viewport: viewport
+selectors:
+  welcome: {filter: Welcome back., label: Welcome back., source: native}
+  workspace: {filter: 'A fresh start, Alex.', label: 'A fresh start, Alex.', source: native}
+  account_name: {filter: Alex Lane, label: Alex Lane, source: native}
+  account_email: {filter: alex@orbit.demo, label: alex@orbit.demo, source: native}
+  email: {filter: email-field, resource_id: email-field, element_type: textField, source: native, require_focus: true, stable_samples: 2, replace_recipe: replace_text}
+  password: {filter: password-field, resource_id: password-field, element_type: textField, source: native, require_focus: true, stable_samples: 2, replace_recipe: replace_password, verify_recipe: verify_password}
+  password_toggle: {filter: password-toggle-button, resource_id: password-toggle-button, source: native}
+  show_password: {filter: password-toggle-button, resource_id: password-toggle-button, label: Show password, source: native}
+  hide_password: {filter: password-toggle-button, resource_id: password-toggle-button, label: Hide password, source: native}
+  submit: {filter: sign-in-button, resource_id: sign-in-button, source: native}
+  demo: {filter: demo-button, resource_id: demo-button, source: native, stable_samples: 2}
+  forgot_password: {filter: forgot-password-button, resource_id: forgot-password-button, source: native}
+  reset: {filter: password-reset-button, resource_id: password-reset-button, source: native}
+  back_to_login: {filter: back-to-sign-in-button, resource_id: back-to-sign-in-button, source: native}
+  reset_heading: {filter: 'Forgot your password?', label: 'Forgot your password?', source: native}
+  reset_complete: {filter: 'You’re all set.', label: 'You’re all set.', source: native}
+  invalid_email: {filter: Enter a valid email address., label: Enter a valid email address., source: native}
+  empty_password: {filter: Enter your password., label: Enter your password., source: native}
+  validation_alert: {filter: Check the highlighted fields to continue., label: Check the highlighted fields to continue., source: native}
+  rejected: {filter: Email or password is incorrect., label: Email or password is incorrect. Try the demo account below., source: native}
+  overview_tab: {filter: Overview, label: Overview, source: native}
+  account_tab: {filter: Account, label: Account, source: native}
+  view_profile: {filter: view-profile-button, resource_id: view-profile-button, source: native, stable_samples: 2}
+  avatar: {filter: account-avatar-button, resource_id: account-avatar-button, source: native, stable_samples: 2}
+  sign_out: {filter: sign-out-button, resource_id: sign-out-button, source: native, stable_samples: 3}
+  # Resample task bounds after a native swipe before tapping.
+  task_1: {filter: task-1-checkbox, resource_id: task-1-checkbox, source: native, stable_samples: 2}
+  task_2: {filter: task-2-checkbox, resource_id: task-2-checkbox, source: native, stable_samples: 2}
+  task_3: {filter: task-3-checkbox, resource_id: task-3-checkbox, source: native, stable_samples: 2}
+  viewport: {filter: orbit-viewport, resource_id: orbit-viewport, largest: true, source: native}
+recipes:
+  open_login:
+    - select_device: '${device}'
+    - call_tool:
+        name: mobile_terminate_app
+        arguments: {deviceId: '<selected>', appId: '${app_id}'}
+    - launch_app: {app_id: '${app_id}'}
+    - reset_fields: {}
+    - assert_element: {target: welcome, timeout_ms: 45000}
+  replace_text:
+    - call_tool:
+        name: mobile_type_keys
+        arguments: {deviceId: '<selected>', text: '', clear: true}
+    - focus_field: {target: '${target}'}
+    - type_text: {text: '${text}', sensitive: true}
+  replace_password:
+    - if_element:
+        target: show_password
+        then:
+          - tap_element: {target: show_password}
+          - focus_field: {target: '${target}'}
+          - run: {recipe: replace_text, with: {target: '${target}', text: '${text}'}}
+          - tap_element: {target: hide_password}
+        else:
+          - run: {recipe: replace_text, with: {target: '${target}', text: '${text}'}}
+  verify_password:
+    - if_element:
+        target: show_password
+        then:
+          - tap_element: {target: show_password}
+          - assert_value: {target: '${target}', expected: '${text}'}
+          - tap_element: {target: hide_password}
+        else:
+          - assert_value: {target: '${target}', expected: '${text}'}
+  press_done:
+    - call_tool:
+        name: mobile_press_ime_action
+        arguments: {deviceId: '<selected>', action: done}
+  submit_password:
+    - focus_field: {target: password}
+    - run: {recipe: press_done}
+  login:
+    - fill_field: {target: email, text: alex@orbit.demo}
+    - fill_field: {target: password, text: 'Orbit123!', sensitive: true}
+    - run: {recipe: submit_password}
+    - assert_element: {target: workspace}
+  expect_account:
+    - assert_element: {target: account_name}
+    - assert_element: {target: account_email}

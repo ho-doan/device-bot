@@ -1,0 +1,16 @@
+version: 1
+kind: project
+name: orbit-android-it
+flows:
+  - it-01.yaml
+  - it-02.yaml
+  - it-03.yaml
+  - it-04.yaml
+  - it-05.yaml
+  - it-06.yaml
+  - it-07.yaml
+  - it-08.yaml
+  - it-09.yaml
+platforms:
+  android:
+    profiles: profiles.yaml

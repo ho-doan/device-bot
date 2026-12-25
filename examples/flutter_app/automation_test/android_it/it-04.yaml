@@ -1,0 +1,18 @@
+version: 2
+name: orbit_android_it_04
+description: Check rejection, preserved credentials and successful retry.
+steps:
+  - run: {recipe: open_login}
+  - fill_field: {target: email, text: alex@orbit.demo}
+  - fill_field: {target: password, text: incorrect, sensitive: true}
+  - run: {recipe: submit_password}
+  - assert_element: {target: rejected}
+  - assert_value: {target: email, expected: alex@orbit.demo}
+  - tap_element: {target: show_password}
+  - assert_value: {target: password, expected: incorrect}
+  - tap_element: {target: hide_password}
+  - fill_field: {target: password, text: 'Orbit123!', sensitive: true}
+  - run: {recipe: submit_password}
+  - assert_element: {target: workspace}
+  - note_limitation: {message: Sequential Android accessibility snapshots do not reliably capture the brief disabled state or count duplicate submits.}
+  - screenshot: {path: workspace.png}

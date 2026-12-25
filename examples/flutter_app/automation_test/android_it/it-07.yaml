@@ -1,0 +1,26 @@
+version: 2
+name: orbit_android_it_07
+description: Reset cancellation and completion preserve the Account destination after sign-out.
+steps:
+  - run: {recipe: open_login}
+  - tap_element: {target: demo}
+  - assert_element: {target: workspace}
+  - tap_element: {target: view_profile}
+  - run: {recipe: expect_account}
+  - tap_element: {target: sign_out}
+  - assert_element: {target: welcome}
+  - tap_element: {target: forgot_password}
+  - assert_element: {target: reset_heading}
+  - tap_element: {target: back_to_login}
+  - assert_element: {target: welcome}
+  - tap_element: {target: forgot_password}
+  - assert_element: {target: reset_heading}
+  - fill_field: {target: email, text: alex@orbit.demo}
+  - run: {recipe: press_done}
+  - assert_element: {target: reset_complete}
+  - tap_element: {target: back_to_login}
+  - assert_element: {target: welcome}
+  - tap_element: {target: demo}
+  - run: {recipe: expect_account}
+  - note_limitation: {message: Signing out from Account sets the pending destination. The browser suite covers cold URL entry and the from query.}
+  - screenshot: {path: account.png}

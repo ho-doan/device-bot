@@ -1,0 +1,24 @@
+version: 2
+name: orbit_android_it_03
+description: Check password visibility, retained value and keyboard submission.
+steps:
+  - run: {recipe: open_login}
+  - assert_element: {target: show_password}
+  - fill_field: {target: email, text: alex@orbit.demo}
+  - call_tool:
+      name: mobile_press_ime_action
+      arguments: {deviceId: '<selected>', action: next}
+  - assert_state: {target: password, property: focused, expected: true}
+  - fill_field: {target: password, text: 'Orbit123!', sensitive: true}
+  - tap_element: {target: show_password}
+  - assert_element: {target: hide_password}
+  - assert_value: {target: password, expected: 'Orbit123!'}
+  - tap_element: {target: hide_password}
+  - assert_element: {target: show_password}
+  - tap_element: {target: show_password}
+  - assert_value: {target: password, expected: 'Orbit123!'}
+  - tap_element: {target: hide_password}
+  - assert_element: {target: show_password}
+  - run: {recipe: submit_password}
+  - assert_element: {target: workspace}
+  - screenshot: {path: workspace.png}

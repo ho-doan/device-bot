@@ -1,0 +1,32 @@
+{
+  "name": "@device-bot/sdk",
+  "version": "0.1.0",
+  "description": "TypeScript SDK and Playwright Test fixtures for Device Bot",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ho-doan/device-bot.git",
+    "directory": "packages/device-bot-ts"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js",
+    "./test": "./dist/test.js"
+  },
+  "files": ["dist", "examples", "NOTICE"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build",
+    "test": "npm run build && node --test test/sdk.test.mjs && playwright test --config test/device-bot.config.ts"
+  },
+  "peerDependencies": { "@playwright/test": "^1.56.0" },
+  "peerDependenciesMeta": { "@playwright/test": { "optional": true } },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3"
+  }
+}

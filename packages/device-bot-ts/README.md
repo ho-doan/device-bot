@@ -1,0 +1,145 @@
+# Device Bot TypeScript SDK
+
+Use `@device-bot/sdk` to drive a device through Device Bot HTTP MCP. Use
+`@device-bot/sdk/test` for Playwright Test fixtures, retrying assertions,
+`test.step`, and reporter attachments. The SDK requires Node.js 22 or later
+and a Device Bot server with the MCP device tools, such as Device Bot 0.1.29.
+
+## Set up
+
+Build a package from a Device Bot checkout and install the tarball in your test project.
+
+```sh
+cd packages/device-bot-ts
+npm ci
+npm pack
+```
+
+```sh
+npm install -D /path/to/device-bot/packages/device-bot-ts/device-bot-sdk-0.1.0.tgz @playwright/test
+```
+
+For standalone scripts, install the tarball by itself. Start an HTTP server
+and give the test process the same bearer token.
+
+```sh
+DEVICE_BOT_AUTH=local-qa-token device-bot mcp --listen 127.0.0.1:3337
+```
+
+Set `DEVICE_BOT_AUTH=local-qa-token` in the test shell. The SDK defaults to
+`http://127.0.0.1:3337/mcp`. Set `DEVICE_BOT_URL` to use a different server.
+The target device or Chrome installation belongs to the server machine.
+
+## Playwright Test
+
+```ts
+// device-bot.config.ts
+import { defineConfig, type DeviceBotTestOptions } from '@device-bot/sdk/test';
+
+export default defineConfig<DeviceBotTestOptions>({
+  workers: 1,
+  use: { deviceBotOptions: { deviceId: 'emulator-5556' } },
+});
+```
+
+```ts
+import { expect, test } from '@device-bot/sdk/test';
+
+test('open the Orbit demo workspace', async ({ device }, testInfo) => {
+  await device.launchApp('com.example.flutter_app');
+  await test.step('Open the demo workspace', async () => {
+    await device.getByTestId('demo-button').click();
+    await expect(device.getByText('A fresh start, Alex.', { exact: true }).first()).toBeVisible();
+  });
+  await testInfo.attach('workspace', {
+    body: await device.screenshot(),
+    contentType: 'image/png',
+  });
+});
+```
+
+Set `deviceBotOptions.chromeUrl` to
+boot a Chrome page and navigate at the start of each test. For an existing
+device, pass `deviceId` in the config or set `DEVICE_BOT_DEVICE_ID`. Each test
+that uses the fixture gets an MCP session that is released during teardown.
+For a shared native device, run one worker and set up app state in a hook.
+The SDK uses Device Bot for browser control, so these fixtures do not need a
+Playwright browser download.
+
+## Standalone TypeScript
+
+```ts
+import { DeviceBot } from '@device-bot/sdk';
+
+const bot = await DeviceBot.connect();
+try {
+  console.table(await bot.devices());
+  const device = bot.device('emulator-5556');
+  await device.launchApp('com.example.qa');
+  await device.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
+  await device.screenshot({ path: 'artifacts/sign-in.png' });
+} finally {
+  await bot.close();
+}
+```
+
+| Use case | APIs |
+| --- | --- |
+| Start or select a target | `devices`, `bootDevice`, `device`, `openChrome`, `launchApp`, `terminateApp`, `goto` (Chrome) |
+| Locate an element | `getByTestId`, `getByRole`, `getByText`, `locator({ testId, role, text, name, focused })`, `first`, `last`, `nth` |
+| Interact | `click`, `dblclick`, `longPress`, `fill`, coordinate `tap`, `scroll`, `swipe`, `pressImeAction` |
+| Observe and collect evidence | `count`, `isVisible`, `waitFor`, `screenshot`, `elements` |
+| Assert in a test | `toBeVisible`, `toBeHidden`, `toHaveCount`, `toHaveText`, `toHaveValue`, with `.not` |
+| Call other MCP tools | `bot.callTool(name, args)` or `device.callTool(name, args)` with the selected `deviceId` |
+
+Locators resolve against a fresh accessibility snapshot. `getByTestId` matches
+the exact `resourceId` exposed by the driver, such as a Flutter Semantics
+identifier, Android resource ID, or HTML `id`. `getByText` matches text or the
+accessible description. `getByRole` uses Device Bot's projected element types
+and the accessible description or text as the name. String text and name
+selectors use case-insensitive substring matching by default. They also accept
+regular expressions and support `exact: true` for strings. Use `device.elements()`
+to inspect the fields a target actually exposes.
+
+Actions wait for a single match with non-empty bounds and an enabled state.
+Visibility reflects the bounds in the snapshot. Use explicit scroll or swipe
+where needed. Selectors combine fields on the same node. The accessibility
+snapshot has no portable parent/child contract, so DOM CSS and descendant
+selectors belong in browser tests. Narrow queries that reach the MCP result cap
+of 100 elements. In `source: 'auto'`, the SDK checks the native tree first and
+queries Flutter only when no native node matches the selector. Use
+`source: 'native'` or `source: 'flutter'` to pin the lookup source.
+
+Locator actions default to a 10-second timeout. Configure `actionTimeout` on
+the device or pass `{ timeout }` in milliseconds to an action. Assertions use
+Playwright's expect timeout unless overridden. Requests have a separate
+`requestTimeout` limit. `count()` and `isVisible()` read the current state.
+`toHaveText` reads the node's text field and `toHaveValue` requires the driver
+to expose the editor value. Use `fill` on a locator that resolves to the
+actual editor. If an ID labels a wrapper, inspect the tree for the text field
+or focus it first and use `locator({ role: 'textbox', focused: true })`.
+
+## Orbit Flutter examples
+
+[The example suite](examples/orbit.spec.ts) uses Orbit's demo app from
+[`examples/flutter_app`](../../examples/flutter_app). It covers the demo
+workspace, login validation, and checklist counter from
+[the existing Orbit flows](../../examples/flutter_app/automation_test).
+
+- **Android** — install the Orbit debug APK on an emulator and set
+  `DEVICE_BOT_DEVICE_ID` to its ADB ID. The suite relaunches Orbit before each test.
+- **Web** — build Orbit with `flutter build web --release --no-web-resources-cdn`
+  from `examples/flutter_app`, serve `build/web`, and set `ORBIT_WEB_URL`
+  to the URL of that build.
+
+After `npm ci` and `npm run build`, run from the SDK directory:
+
+```sh
+npx playwright test --config examples/device-bot.config.ts
+```
+
+Set both environment variables to run the same spec against both projects,
+or add `--project web` or `--project android` to select one.
+
+Run `npm test` to check the SDK and Playwright integration against a local MCP
+test server without a physical device.

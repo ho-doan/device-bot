@@ -12,6 +12,8 @@ For Android, see [IT-01 through IT-09 for Device Bot Android](android_it/README.
 For the iOS Simulator suite, see [IT-01 through IT-09 for Device Bot iOS](ios_it/README.md).
 For the native macOS suite and its web coverage comparison, see
 [IT-01 through IT-09 for Device Bot macOS](macos_it/README.md).
+For the TypeScript SDK version of IT-01, IT-02, and the checklist portion of
+IT-08, see [Orbit Flutter examples](../../../packages/device-bot-ts/README.md#orbit-flutter-examples).
 
 ### UI Map action coverage
 
@@ -94,7 +96,7 @@ The repository's GitHub `QC automation tests` workflow validates this project
 on Android and Simulator profiles. The optional `orbit_ios_live` manual input
 runs it on a dedicated self-hosted `mobile-ios-sim` runner with `DEVICE_ID`
 configured and uploads project evidence. It builds and installs the example
-app first; it does not require the AstroTalk VPN or fixtures. The installed
+app first; it does not require the VPN or fixtures. The installed
 Flutter/Xcode/FFmpeg and interactive Simulator requirements still apply.
 
 For an individual case, including physical iOS, follow the external setup and

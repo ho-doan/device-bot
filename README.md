@@ -4,10 +4,11 @@
 
 Automate Android, iOS, desktop apps, and Chrome through a native Rust MCP
 server. Use your MCP client, control a device in the QC app, or replay YAML
-scenarios and review their evidence in the report web app.
+scenarios and review their evidence in the report web app. The TypeScript SDK
+lets you write device tests with Playwright Test.
 
 [Overview](#how-the-repo-fits-together) · [Install](#install) · [Quick start](#quick-start) · [MCP setup](#connect-an-mcp-client) ·
-[Platforms](#supported-platforms) · [Live control](#live-control) · [YAML](#run-yaml-scenarios) ·
+[TypeScript SDK](#typescript-sdk) · [Platforms](#supported-platforms) · [Live control](#live-control) · [YAML](#run-yaml-scenarios) ·
 [Documentation](#documentation)
 
 ## What you can do
@@ -22,8 +23,8 @@ for the features included in your installed release; capabilities vary by target
 
 ## How the repo fits together
 
-Three entry points share the same device drivers: an **MCP client**, the
-**QC desktop/web app**, and the **YAML runner**. QC can record a flow; an agent
+The **MCP client**, **QC desktop/web app**, and **YAML runner** share the same
+device drivers. The **TypeScript SDK** uses HTTP MCP. QC can record a flow; an agent
 can also write it directly from the implemented behavior and a UI snapshot.
 
 ```mermaid
@@ -179,6 +180,12 @@ screen on this device”, or “Enter the demo credentials and verify the worksp
 heading”. The server exposes device, app, screen, input, UI-tree, Live-stream,
 and flow-execution tool families; the [server guide](server/README.md#device-tools)
 documents their schemas and platform limits.
+
+## TypeScript SDK
+
+The SDK exposes device sessions, accessibility locators, gestures, screenshots,
+and a Playwright Test fixture with retrying assertions. Build a local npm tarball
+and try the Orbit Flutter scenarios using the [SDK guide](packages/device-bot-ts/README.md).
 
 ## Supported platforms
 

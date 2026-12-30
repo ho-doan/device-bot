@@ -1,3 +1,13 @@
+## 0.1.30 — 2026-12-30
+
+* Fix Windows text clearing by holding Ctrl through Select All and sending the
+  extended Delete key. Run the Orbit TypeScript suite on Windows with the same
+  SDK fill operation used on other platforms.
+* Correct Android accessibility bounds on Android 12 and 13 and improve macOS
+  accessibility identifiers and Flutter text editing.
+* Add the Device Bot TypeScript SDK and Playwright fixtures, with Orbit examples
+  for Android, iOS Simulator, macOS, Web, and Windows.
+
 ## 0.1.29 — 2026-12-23
 
 * Allow Windows time to report refused TCP connections in the web artifact

@@ -12,7 +12,7 @@ For Android, see [IT-01 through IT-09 for Device Bot Android](android_it/README.
 For the iOS Simulator suite, see [IT-01 through IT-09 for Device Bot iOS](ios_it/README.md).
 For the native macOS suite and its web coverage comparison, see
 [IT-01 through IT-09 for Device Bot macOS](macos_it/README.md).
-For the TypeScript SDK version of IT-01 through IT-09 on Android and Web, see
+For the TypeScript SDK version of IT-01 through IT-09, see
 [Orbit Flutter examples](../../../packages/device-bot-ts/README.md#orbit-flutter-examples).
 
 ### UI Map action coverage

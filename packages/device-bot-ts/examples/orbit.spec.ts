@@ -1,19 +1,53 @@
 import { expect, test } from '@device-bot/sdk/test';
-import type { Device, Locator } from '@device-bot/sdk';
+import { DeviceBotToolError, LocatorTimeoutError } from '@device-bot/sdk';
+import type { Bounds, Device, Locator } from '@device-bot/sdk';
 
-const orbitAppId = 'com.example.flutter_app';
+const orbitAppIds = { android: 'com.example.flutter_app', 'ios-sim': 'com.example.flutter-myapp' };
+
+function isMac(device: Device) {
+  return device.id === 'macos-host';
+}
+
+function isSimulator(device: Device) {
+  return device.id === process.env.ORBIT_IOS_SIMULATOR_ID;
+}
+
+function usesIme(device: Device) {
+  return !isMac(device) && !isWeb(device);
+}
+
+async function activateMacOrbit(device: Device) {
+  const processId = Number(process.env.ORBIT_MACOS_PID);
+  if (!Number.isInteger(processId) || processId <= 0) {
+    throw new Error('Set ORBIT_MACOS_PID to the running Orbit fixture PID');
+  }
+  await device.callTool('mobile_activate_app', { processId });
+}
 const workspaceTitle = 'A fresh start, Alex.';
+const desktopViewports = new WeakMap<Device, Bounds>();
 
 function label(device: Device, text: string) {
-  if (device.id.startsWith('chrome:')) return device.getByText(text, { exact: true }).first();
+  if (isWeb(device) || isSimulator(device)) return device.getByText(text, { exact: true }).first();
   const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return device.getByText(new RegExp(`^${escaped}$`, 'm')).first();
 }
 
+async function orbitViewport(device: Device): Promise<Bounds | undefined> {
+  const elements = await device.elements(isSimulator(device) ? { maxResults: 100 } : { filter: 'orbit-viewport' });
+  const viewport = elements.filter(element =>
+    isSimulator(device) ? /scrollview/i.test(element.className) : element.resourceId === 'orbit-viewport',
+  ).reduce<(typeof elements)[number] | undefined>((largest, candidate) => {
+    const area = (bounds: typeof candidate.bounds) => (bounds.right - bounds.left) * (bounds.bottom - bounds.top);
+    return !largest || area(candidate.bounds) > area(largest.bounds) ? candidate : largest;
+  }, undefined);
+  if (isMac(device) && viewport) desktopViewports.set(device, viewport.bounds);
+  return viewport?.bounds ?? desktopViewports.get(device);
+}
+
 async function scrollOrbit(device: Device, direction: 'up' | 'down') {
-  const elements = await device.elements({ filter: 'orbit-viewport' });
-  const viewport = elements.find(element => element.resourceId === 'orbit-viewport');
-  if (!viewport) {
+  if (isMac(device)) await activateMacOrbit(device);
+  const bounds = await orbitViewport(device);
+  if (!bounds) {
     if (!isWeb(device)) throw new Error('Orbit scroll viewport is unavailable');
     const { structuredContent: window } = await device.callTool<{ width: number; height: number }>(
       'mobile_get_viewport',
@@ -24,12 +58,14 @@ async function scrollOrbit(device: Device, direction: 'up' | 'down') {
     });
     return;
   }
-  const { left, right, top, bottom } = viewport.bounds;
+  const { left, right, top, bottom } = bounds;
   const x = (left + right) / 2;
-  const upper = top + (bottom - top) * 0.2;
-  const lower = top + (bottom - top) * 0.8;
-  if (device.id.startsWith('chrome:')) {
-    await device.scroll({ x, y: (top + bottom) / 2 }, { x: 0, y: direction === 'down' ? 650 : -650 });
+  const inset = isSimulator(device) ? 0.35 : 0.2;
+  const upper = top + (bottom - top) * inset;
+  const lower = bottom - (bottom - top) * inset;
+  if (isWeb(device) || isMac(device)) {
+    const distance = isMac(device) ? 240 : 650;
+    await device.scroll({ x, y: (top + bottom) / 2 }, { x: 0, y: direction === 'down' ? distance : -distance });
   } else {
     await device.swipe(
       { x, y: direction === 'down' ? lower : upper },
@@ -59,7 +95,17 @@ async function reveal(device: Device, locator: Locator, direction: 'up' | 'down'
     }
     return;
   }
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < (isSimulator(device) ? 5 : 3); attempt++) {
+    if (isSimulator(device)) {
+      const box = await locator.boundingBox();
+      const viewport = await orbitViewport(device);
+      if (box && viewport) {
+        const middle = box.y + box.height / 2;
+        if (middle > viewport.top + 12 && middle < viewport.bottom - 12) return;
+        await scrollOrbit(device, middle <= viewport.top + 12 ? 'up' : 'down');
+        continue;
+      }
+    }
     if (await locator.isVisible()) return;
     await scrollOrbit(device, direction);
   }
@@ -73,6 +119,11 @@ function editor(device: Device, testId: string) {
   return device.locator({ testId, role: 'textbox' });
 }
 
+function formSubmit(device: Device, kind: 'login' | 'reset') {
+  // The Flutter bridge projects the shared ValueKey on this Orbit widget.
+  return device.getByTestId(isMac(device) ? 'submit-button' : kind === 'login' ? 'sign-in-button' : 'password-reset-button');
+}
+
 function isWeb(device: Device) {
   return device.id.startsWith('chrome:');
 }
@@ -82,9 +133,45 @@ async function clickOrbit(device: Device, locator: Locator, direction: 'up' | 'd
   await locator.click();
 }
 
-async function fillOrbit(device: Device, locator: Locator, text: string, direction: 'up' | 'down' = 'down') {
+async function focusMacEditor(locator: Locator) {
+  await locator.longPress({ durationMs: 1 });
+  let previous = false;
+  let readable = false;
+  await locator.waitForMatch(([field]) => {
+    const focused = field?.focused === true;
+    const stable = focused && previous;
+    previous = focused;
+    readable = field?.value !== undefined;
+    return stable;
+  }, 'to keep keyboard focus across consecutive snapshots');
+  return readable;
+}
+
+async function fillOrbit(
+  device: Device, locator: Locator, text: string,
+  direction: 'up' | 'down' = 'down', verifyClear = false,
+) {
+  if (isMac(device)) await activateMacOrbit(device);
   await reveal(device, locator, direction);
-  await locator.fill(text);
+  if (!isMac(device)) {
+    await locator.fill(text);
+    return;
+  }
+  // A short physical pointer press focuses the real Flutter editor before
+  // macos-host sends Select All, Delete, and the new text through System Events.
+  const verify = await focusMacEditor(locator) || verifyClear;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await device.clearText();
+    await focusMacEditor(locator);
+    if (!verify) break;
+    try {
+      await locator.waitForMatch(([field]) => field?.value === '', 'to be empty after OS clear', 800);
+      break;
+    } catch (error) {
+      if (!(error instanceof LocatorTimeoutError) || attempt === 2) throw error;
+    }
+  }
+  await device.typeText(text);
 }
 
 async function openDemo(device: Device) {
@@ -92,6 +179,9 @@ async function openDemo(device: Device) {
 }
 
 function navigationTab(device: Device, name: 'Account' | 'Overview') {
+  if (isSimulator(device)) {
+    return device.getByRole('button', { name: new RegExp(`^${name}(?:\\s+Tab \\d+ of \\d+)?$`) });
+  }
   return label(device, isWeb(device) ? `${name} Tab ${name === 'Account' ? 2 : 1} of 2` : name);
 }
 
@@ -101,6 +191,7 @@ async function expectAccount(device: Device) {
 }
 
 async function openProfile(device: Device, direction: 'up' | 'down' = 'down') {
+  if (isSimulator(device)) await expect(label(device, workspaceTitle)).toBeVisible();
   const profile = device.getByTestId('view-profile-button');
   await reveal(device, profile, direction);
   let previous: string | undefined;
@@ -115,11 +206,25 @@ async function openProfile(device: Device, direction: 'up' | 'down' = 'down') {
 }
 
 async function submitLogin(device: Device, focusPassword = false) {
-  if (isWeb(device)) {
-    await clickOrbit(device, device.getByTestId('sign-in-button'));
+  if (!usesIme(device)) {
+    await clickOrbit(device, formSubmit(device, 'login'));
   } else {
-    if (focusPassword) await clickOrbit(device, editor(device, 'password-field'));
-    await device.pressImeAction('done');
+    if (focusPassword || isSimulator(device)) await clickOrbit(device, editor(device, 'password-field'));
+    await pressImeOrTap(device, 'done', 'sign-in-button');
+  }
+}
+
+async function pressImeOrTap(device: Device, action: 'next' | 'done', testId: string) {
+  try {
+    await device.pressImeAction(action);
+  } catch (error) {
+    if (!isSimulator(device) || !(error instanceof DeviceBotToolError) ||
+        !error.detail.includes(`IME action ${action} is not available on the keyboard`)) throw error;
+    test.info().annotations.push({
+      type: 'ios-ime-fallback',
+      description: `XCTest did not expose ${action}. Used ${testId} instead.`,
+    });
+    await device.callTool('mobile_execute_ui_actions', { actions: [{ type: 'tap_element', filter: testId }] });
   }
 }
 
@@ -139,10 +244,17 @@ async function backToLogin(device: Device) {
 
 async function changePasswordVisibility(device: Device, visible: boolean) {
   const toggle = device.getByTestId('password-toggle-button');
-  await clickOrbit(device, toggle);
-  await expect(device.locator({
+  const expected = device.locator({
     testId: 'password-toggle-button', name: visible ? 'Hide password' : 'Show password',
-  })).toBeVisible();
+  });
+  if (isMac(device)) {
+    await reveal(device, toggle, 'up');
+    await toggle.longPress({ durationMs: 1 });
+    await reveal(device, expected, 'up');
+  } else {
+    await clickOrbit(device, toggle);
+  }
+  await expect(expected).toBeVisible();
 }
 
 async function signOut(device: Device) {
@@ -160,9 +272,28 @@ async function openWebRoute(device: Device, route: string) {
 }
 
 test.beforeEach(async ({ device }, testInfo) => {
-  if (testInfo.project.name === 'android') {
-    await device.terminateApp(orbitAppId);
-    await device.launchApp(orbitAppId);
+  if (testInfo.project.name === 'android' || testInfo.project.name === 'ios-sim') {
+    const appId = orbitAppIds[testInfo.project.name];
+    if (isSimulator(device)) await device.launchApp(appId);
+    await device.terminateApp(appId);
+    await device.launchApp(appId);
+    if (isSimulator(device)) await device.elements({ maxResults: 1 });
+  } else if (isMac(device)) {
+    await activateMacOrbit(device);
+    // The registered window stays open across cases. Reset from Overview so
+    // the login route returns to Home after the next sign-in.
+    const avatar = device.getByTestId('account-avatar-button');
+    if (!await avatar.isVisible()) {
+      const back = device.getByTestId('back-to-sign-in-button');
+      if (await back.isVisible()) await backToLogin(device);
+      await openDemo(device);
+      await expect(avatar).toBeVisible();
+    }
+    await navigationTab(device, 'Overview').click();
+    const workspace = label(device, workspaceTitle);
+    await reveal(device, workspace, 'up');
+    await expect(workspace).toBeVisible();
+    await clickOrbit(device, device.getByTestId('rail-sign-out-button'));
   }
   await expect(label(device, 'Welcome back.')).toBeVisible({ timeout: 35_000 });
 });
@@ -178,15 +309,13 @@ test('IT-01 opens the demo workspace', async ({ device }, testInfo) => {
   await testInfo.attach('workspace', { body: await device.screenshot(), contentType: 'image/png' });
 });
 
-test('IT-02 validates the login form and accepts corrected credentials', async ({ device }, testInfo) => {
-  const email = device.locator({ testId: 'email-field', role: 'textbox' });
-  const password = device.locator({ testId: 'password-field', role: 'textbox' });
-  const submit = device.getByTestId('sign-in-button');
+test('IT-02 validates the login form and accepts corrected credentials', async ({ device }) => {
+  const email = editor(device, 'email-field');
+  const password = editor(device, 'password-field');
+  const submit = formSubmit(device, 'login');
   const invalidEmail = label(device, 'Enter a valid email address.');
   const emptyPassword = label(device, 'Enter your password.');
-  const submitCredentials = () => testInfo.project.name === 'android'
-    ? device.pressImeAction('done')
-    : submit.click();
+  const submitCredentials = () => submitLogin(device);
 
   await test.step('Check validation for empty fields', async () => {
     await reveal(device, submit);
@@ -198,18 +327,18 @@ test('IT-02 validates the login form and accepts corrected credentials', async (
 
   await test.step('Enter an invalid email', async () => {
     await reveal(device, email, 'up');
-    await email.fill('not-an-email');
-    await reveal(device, password);
-    await password.fill('Orbit123!');
+    await fillOrbit(device, email, 'not-an-email', 'up');
+    if (isMac(device)) await expect(email).toHaveValue('not-an-email');
+    await fillOrbit(device, password, 'Orbit123!');
     await submitCredentials();
     await expect(invalidEmail).toBeVisible();
     await expect(emptyPassword).toBeHidden();
   });
 
   await test.step('Sign in with the demo account', async () => {
-    await reveal(device, email, 'up');
-    await email.fill('alex@orbit.demo');
-    if (testInfo.project.name === 'android') {
+    await fillOrbit(device, email, 'alex@orbit.demo', 'up');
+    if (isMac(device)) await expect(email).toHaveValue('alex@orbit.demo');
+    if (usesIme(device)) {
       await reveal(device, password);
       await password.click();
     }
@@ -223,8 +352,8 @@ test('IT-03 preserves the password when toggling visibility', async ({ device })
   const password = editor(device, 'password-field');
   await expect(device.locator({ testId: 'password-toggle-button', name: 'Show password' })).toBeVisible();
   await fillOrbit(device, email, demoEmail);
-  if (!isWeb(device)) {
-    await device.pressImeAction('next');
+  if (usesIme(device)) {
+    await pressImeOrTap(device, 'next', 'password-field');
     await password.waitForMatch(([field]) => field?.focused === true, 'to be focused');
   }
   await fillOrbit(device, password, demoPassword);
@@ -247,7 +376,7 @@ test('IT-04 rejects wrong credentials, preserves the form and accepts retry', as
   await fillOrbit(device, password, 'incorrect');
   await submitLogin(device);
   if (isWeb(device)) {
-    await expectDisabled(device.getByTestId('sign-in-button'));
+    await expectDisabled(formSubmit(device, 'login'));
     await expectDisabled(email);
     await expectDisabled(password);
   }
@@ -256,14 +385,26 @@ test('IT-04 rejects wrong credentials, preserves the form and accepts retry', as
   await expect(email).toHaveValue(demoEmail);
   await changePasswordVisibility(device, true);
   await expect(password).toHaveValue('incorrect');
-  if (isWeb(device)) {
+  if (isMac(device)) {
+    // Keep the editor readable while verifying the OS clear. Changing its
+    // secure state first can leave Command-A targeting the previous editor.
+    await fillOrbit(device, password, demoPassword, 'down', true);
+    await reveal(device, password, 'up');
+    await expect(password).toHaveValue(demoPassword);
+    await reveal(device, email, 'up');
+    await email.longPress({ durationMs: 1 });
+    await changePasswordVisibility(device, false);
+  } else if (isWeb(device)) {
     await fillOrbit(device, password, demoPassword);
     await changePasswordVisibility(device, false);
-    await submitLogin(device);
   } else {
     await changePasswordVisibility(device, false);
     await fillOrbit(device, password, demoPassword);
-    await submitLogin(device);
+  }
+  await submitLogin(device);
+  if (isMac(device)) {
+    await expect(device.getByTestId('account-avatar-button')).toBeVisible();
+    await reveal(device, label(device, workspaceTitle), 'up');
   }
   await expect(label(device, workspaceTitle)).toBeVisible();
 });
@@ -275,7 +416,7 @@ test('IT-05 rejects password case and whitespace changes and normalizes email', 
   for (const wrongPassword of ['orbit123!', ' Orbit123! ', 'Orbit123! ']) {
     await fillOrbit(device, password, wrongPassword);
     await submitLogin(device);
-    if (isWeb(device)) await expectDisabled(device.getByTestId('sign-in-button'));
+    if (isWeb(device)) await expectDisabled(formSubmit(device, 'login'));
     await expect(label(device, rejection)).toBeVisible();
   }
   await fillOrbit(device, email, '  ALEX@ORBIT.DEMO  ', 'up');
@@ -285,7 +426,7 @@ test('IT-05 rejects password case and whitespace changes and normalizes email', 
 });
 
 test('IT-06 validates password reset and keeps demo credentials valid', async ({ device }) => {
-  const reset = device.getByTestId('password-reset-button');
+  const reset = formSubmit(device, 'reset');
   const email = editor(device, 'email-field');
   await openReset(device);
   await expect(device.getByTestId('password-toggle-button')).toHaveCount(0);
@@ -293,12 +434,14 @@ test('IT-06 validates password reset and keeps demo credentials valid', async ({
   await clickOrbit(device, reset);
   await expect(label(device, 'Enter a valid email address.')).toBeVisible();
   await fillOrbit(device, email, 'someone@example.org');
-  if (isWeb(device)) {
-    await clickOrbit(device, reset);
-    await expectDisabled(email);
-    await expectDisabled(device.getByTestId('back-to-sign-in-button'));
+  if (usesIme(device)) {
+    await pressImeOrTap(device, 'done', 'password-reset-button');
   } else {
-    await device.pressImeAction('done');
+    await clickOrbit(device, reset);
+    if (isWeb(device)) {
+      await expectDisabled(email);
+      await expectDisabled(device.getByTestId('back-to-sign-in-button'));
+    }
   }
   await expect(label(device, 'You’re all set.')).toBeVisible();
   await expect(label(device, 'Reset request simulated. This demo does not send email or change your password.')).toBeVisible();
@@ -321,8 +464,8 @@ test('IT-07 keeps the Account destination through reset cancellation and complet
   await backToLogin(device);
   await openReset(device);
   await fillOrbit(device, editor(device, 'email-field'), demoEmail);
-  if (isWeb(device)) await clickOrbit(device, device.getByTestId('password-reset-button'));
-  else await device.pressImeAction('done');
+  if (usesIme(device)) await pressImeOrTap(device, 'done', 'password-reset-button');
+  else await clickOrbit(device, formSubmit(device, 'reset'));
   await expect(label(device, 'You’re all set.')).toBeVisible();
   await backToLogin(device);
   await openDemo(device);
@@ -338,11 +481,34 @@ test('IT-08 updates the checklist and opens Account from three controls', async 
   await scrollOrbit(device, 'down');
   for (const [task, checked] of [[1, false], [2, true], [3, true], [1, true]] as const) {
     const checkbox = device.getByTestId(`task-${task}-checkbox`);
-    await reveal(device, checkbox, task === 1 ? 'up' : 'down');
+    await reveal(device, checkbox, task === 1 && checked ? 'up' : 'down');
     if (task === 1 && !checked) {
       await checkbox.waitForMatch(([element]) => element?.checked === true, 'to be initially checked');
     }
-    await checkbox.click();
+    await test.step(`Set task ${task} to ${checked ? 'checked' : 'unchecked'}`, async () => {
+      if (!isSimulator(device)) {
+        await checkbox.click();
+        return;
+      }
+      try {
+        await device.callTool('mobile_execute_ui_actions', {
+          actions: [{ type: 'tap_element', filter: `task-${task}-checkbox` }],
+        });
+      } catch (error) {
+        if (!(error instanceof DeviceBotToolError) || !error.detail.endsWith('tap_element_failed')) throw error;
+        const box = await checkbox.boundingBox();
+        const viewport = await orbitViewport(device);
+        if (!box || !viewport) throw error;
+        const left = Math.max(box.x, viewport.left);
+        const right = Math.min(box.x + box.width, viewport.right);
+        const top = Math.max(box.y, viewport.top);
+        const bottom = Math.min(box.y + box.height, viewport.bottom);
+        if (right <= left || bottom <= top) {
+          throw new Error(`Task ${task} is outside the iOS scroll viewport ${JSON.stringify({ box, viewport })}`, { cause: error });
+        }
+        await device.tap({ x: (left + right) / 2, y: (top + bottom) / 2 });
+      }
+    });
     await checkbox.waitForMatch(
       ([element]) => element?.checked === checked,
       checked ? 'to be checked' : 'to be unchecked',

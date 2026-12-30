@@ -2,16 +2,28 @@ import { defineConfig, type DeviceBotTestOptions } from '@device-bot/sdk/test';
 
 const webUrl = process.env.ORBIT_WEB_URL;
 const deviceId = process.env.DEVICE_BOT_DEVICE_ID;
+const simulatorId = process.env.ORBIT_IOS_SIMULATOR_ID;
+const macPid = process.env.ORBIT_MACOS_PID;
 const chromeUrl = webUrl ? new URL('#/login', webUrl).href : undefined;
 
 export default defineConfig<DeviceBotTestOptions>({
   testDir: '.',
   testMatch: 'orbit.spec.ts',
-  timeout: 90_000,
+  timeout: 160_000,
   expect: { timeout: 15_000 },
   workers: 1,
   projects: [
     ...(deviceId ? [{ name: 'android', use: { deviceBotOptions: { deviceId, source: 'native' as const } } }] : []),
+    ...(simulatorId ? [{
+      name: 'ios-sim',
+      timeout: 240_000,
+      expect: { timeout: 40_000 },
+      use: { deviceBotOptions: { deviceId: simulatorId, source: 'native' as const, actionTimeout: 30_000 } },
+    }] : []),
+    ...(macPid ? [{
+      name: 'macos',
+      use: { deviceBotOptions: { deviceId: 'macos-host', source: 'flutter' as const } },
+    }] : []),
     ...(chromeUrl ? [{ name: 'web', use: { deviceBotOptions: { chromeUrl, source: 'native' as const } } }] : []),
   ],
 });

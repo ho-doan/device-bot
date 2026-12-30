@@ -111,7 +111,8 @@ impl Robot for MacosRobot {
     async fn clear_text(&self, id: &str) -> Result<(), RobotError> {
         self.require_device(id)?;
         let _guard = self.capture_lock.lock().await;
-        if live::Target::parse(id)?.is_some() {
+        let fixed_window = live::Target::parse(id)?.is_some();
+        if fixed_window {
             let target = self.live_guard(id, &[]).await?;
             if self.live_edit_flutter_text(id, target, None).await?
                 || self.live_edit_text(target, "", true)
@@ -121,7 +122,21 @@ impl Robot for MacosRobot {
         } else {
             self.require_input_target().await?;
         }
-        self.apple_script("tell application \"System Events\"\n keystroke \"a\" using command down\n key code 51\nend tell", &[]).await
+        self.apple_script(
+            "tell application \"System Events\" to keystroke \"a\" using command down",
+            &[],
+        )
+        .await?;
+        // Flutter applies the Select All shortcut asynchronously. Give the
+        // selection time to settle before sending the separate Delete event.
+        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+        if fixed_window {
+            self.live_guard(id, &[]).await?;
+        } else {
+            self.require_input_target().await?;
+        }
+        self.apple_script("tell application \"System Events\" to key code 51", &[])
+            .await
     }
 
     async fn scroll(&self, id: &str, at: Point, dx: f64, dy: f64) -> Result<(), RobotError> {

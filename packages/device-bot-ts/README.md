@@ -126,14 +126,39 @@ or focus it first and use `locator({ role: 'textbox', focused: true })`.
 IT-09 from [the existing Orbit flows](../../examples/flutter_app/automation_test).
 The same spec covers demo login, validation, password visibility and input
 handling, password reset, checklist and Account navigation, and sign-out.
-Web checks direct requests for protected routes. Android uses the software
-keyboard's Next and Done actions.
+Web checks direct requests for protected routes. Android and iOS Simulator use
+the software keyboard's Next and Done actions. If XCTest cannot see one of
+those keys, the iOS report records the fallback to the corresponding control.
 
 - **Android** — install the Orbit debug APK on an emulator and set
   `DEVICE_BOT_DEVICE_ID` to its ADB ID. The suite relaunches Orbit before each test.
 - **Web** — build Orbit with `flutter build web --release --no-web-resources-cdn`
   from `examples/flutter_app`, serve `build/web`, and set `ORBIT_WEB_URL`
   to the URL of that build.
+- **iOS Simulator** — boot a Simulator, install Orbit's `Runner.app`, and set
+  `ORBIT_IOS_SIMULATOR_ID` to its UDID. Keep the software keyboard enabled.
+  See [Orbit Simulator setup](../../examples/flutter_app/automation_test/ios_it/README.md).
+- **macOS** — build and open Orbit, keep its single 800 × 600 window in the
+  foreground, and set `ORBIT_MACOS_PID` to the running Orbit process ID in the test shell.
+  Start the MCP server with the Orbit Flutter bridge manifest registered under
+  `macos-host`. See [Orbit macOS setup](../../examples/flutter_app/automation_test/macos_it/README.md)
+  for the manifest path and macOS permissions. The SDK uses the Flutter tree for
+  lookup, Device Bot's macOS pointer input for focus, and System Events for
+  typing. For credential replacement, the suite verifies the reported editor
+  value is empty before typing the new password.
+
+For the macOS SDK project, replace the PID below with Orbit's running PID and
+set the manifest on the shell that starts the server:
+
+```sh
+orbit_pid=123
+export ORBIT_MACOS_PID="$orbit_pid"
+orbit_manifest="$HOME/Library/Containers/com.example.flutterApp/Data/tmp/device-bot-flutter/$orbit_pid.json"
+export DEVICE_BOT_FLUTTER_ENDPOINTS="$(jq -c '{ "macos-host": . }' "$orbit_manifest")"
+```
+
+Keep that Orbit process open for the suite. If it restarts, update the
+manifest and restart the MCP server before running the tests.
 
 After `npm ci` and `npm run build`, run from the SDK directory:
 
@@ -141,8 +166,8 @@ After `npm ci` and `npm run build`, run from the SDK directory:
 npx playwright test --config examples/device-bot.config.ts
 ```
 
-Set both environment variables to run the same spec against both projects,
-or add `--project web` or `--project android` to select one.
+Set the variables for the targets you want to run, or use
+`--project web`, `--project android`, `--project ios-sim`, or `--project macos`.
 
 Run `npm test` to check the SDK and Playwright integration against a local MCP
 test server without a physical device.

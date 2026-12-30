@@ -118,24 +118,69 @@ Add-Type @'
 using System;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Threading;
 public static class DeviceBotClearText {
+  private const ushort VkLeftControl = 0xA2, VkA = 0x41, VkDelete = 0x2E;
+  private const uint MapVkToScanEx = 4;
+  private const uint ExtendedKey = 0x0001, KeyUp = 0x0002, ScanCode = 0x0008;
+  private const uint ExtendedPrefix = 0xE000, ScanByte = 0xFF;
+  private const int KeyIntervalMs = 70;
+
   [StructLayout(LayoutKind.Sequential)] private struct KEYBDINPUT { public ushort key, scan; public uint flags,time; public UIntPtr extra; }
   [StructLayout(LayoutKind.Sequential)] private struct MOUSEINPUT { public int x,y; public uint data,flags,time; public UIntPtr extra; }
   [StructLayout(LayoutKind.Explicit)] private struct INPUTDATA { [FieldOffset(0)] public KEYBDINPUT keyboard; [FieldOffset(0)] public MOUSEINPUT mouse; }
   [StructLayout(LayoutKind.Sequential)] private struct INPUT { public uint type; public INPUTDATA data; }
   [DllImport("user32.dll", SetLastError=true)] private static extern uint SendInput(uint count, INPUT[] input, int size);
   [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
-  private static INPUT Key(ushort key, bool up) { return new INPUT { type=1, data=new INPUTDATA { keyboard=new KEYBDINPUT { key=key, flags=up ? 2u : 0u } } }; }
+  [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, IntPtr processId);
+  [DllImport("user32.dll")] private static extern IntPtr GetKeyboardLayout(uint threadId);
+  [DllImport("user32.dll", EntryPoint="MapVirtualKeyExW")]
+  private static extern uint MapVirtualKeyEx(uint key, uint mapType, IntPtr layout);
+
+  private static uint Scan(ushort key, IntPtr layout) {
+    uint scan = MapVirtualKeyEx(key, MapVkToScanEx, layout);
+    if (scan == 0) throw new Exception("Could not map a key in the target keyboard layout.");
+    return scan;
+  }
+
+  private static void SendKey(uint scan, bool up) {
+    uint flags = ScanCode | ((scan & ~ScanByte) == ExtendedPrefix ? ExtendedKey : 0) | (up ? KeyUp : 0);
+    var keyboard = new KEYBDINPUT { scan=(ushort)(scan & ScanByte), flags=flags };
+    var input = new INPUT { type=1, data=new INPUTDATA { keyboard=keyboard } };
+    if (SendInput(1, new[] { input }, Marshal.SizeOf(typeof(INPUT))) != 1)
+      throw new Win32Exception(Marshal.GetLastWin32Error(), "Windows could not send a key to clear the selected editor.");
+  }
+
+  private static void Press(IntPtr expected, uint scan) {
+    if (GetForegroundWindow() != expected) throw new Exception("Target lost focus while clearing text.");
+    SendKey(scan, false);
+  }
+
   public static void Clear(IntPtr expected) {
-    if(GetForegroundWindow()!=expected) throw new Exception("Target lost focus; text was not cleared.");
-    var keys=new INPUT[] { Key(17,false), Key(65,false), Key(65,true), Key(17,true), Key(46,false), Key(46,true) };
-    int size=Marshal.SizeOf(typeof(INPUT));
-    if(SendInput((uint)keys.Length,keys,size)!=keys.Length) {
-      int error=Marshal.GetLastWin32Error();
-      var release=new INPUT[] { Key(65,true), Key(17,true), Key(46,true) };
-      SendInput((uint)release.Length,release,size);
-      throw new Win32Exception(error,"Windows could not clear the selected editor.");
+    uint thread = GetWindowThreadProcessId(expected, IntPtr.Zero);
+    if (thread == 0) throw new Exception("The selected window is no longer available.");
+    var layout = GetKeyboardLayout(thread);
+    uint control = Scan(VkLeftControl, layout);
+    uint a = Scan(VkA, layout);
+    // Forward Delete shares its base scan code with the numpad decimal key.
+    uint delete = (Scan(VkDelete, layout) & ScanByte) | ExtendedPrefix;
+
+    // Flutter on Windows can process A after a batched Ctrl key-up and miss
+    // Select All. Keep Ctrl down while the application handles the shortcut.
+    Press(expected, control);
+    try {
+      Thread.Sleep(KeyIntervalMs);
+      Press(expected, a);
+      try { Thread.Sleep(KeyIntervalMs); }
+      finally { SendKey(a, true); }
+      Thread.Sleep(KeyIntervalMs);
+    } finally {
+      // Release our modifier even if the target lost focus.
+      SendKey(control, true);
     }
+    Thread.Sleep(KeyIntervalMs);
+    Press(expected, delete);
+    SendKey(delete, true);
   }
 }
 '@
@@ -572,10 +617,10 @@ mod tests {
             .rfind("[DeviceBotClearText]::Clear($target)")
             .unwrap();
         assert!(helper < validate && validate < focus && focus < clear);
-        assert!(script.contains("if(GetForegroundWindow()!=expected) throw"));
-        assert!(script.contains(
-            "Key(17,false), Key(65,false), Key(65,true), Key(17,true), Key(46,false), Key(46,true)"
-        ));
+        assert!(script.contains("if (GetForegroundWindow() != expected) throw"));
+        assert!(script.contains("MapVirtualKeyEx(key, MapVkToScanEx, layout)"));
+        assert!(script.contains("(Scan(VkDelete, layout) & ScanByte) | ExtendedPrefix"));
+        assert!(script.contains("SendKey(control, true);\n    }\n    Thread.Sleep(KeyIntervalMs);\n    Press(expected, delete);"));
     }
 
     #[tokio::test]

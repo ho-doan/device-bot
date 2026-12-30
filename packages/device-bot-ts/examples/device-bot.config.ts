@@ -4,6 +4,7 @@ const webUrl = process.env.ORBIT_WEB_URL;
 const deviceId = process.env.DEVICE_BOT_DEVICE_ID;
 const simulatorId = process.env.ORBIT_IOS_SIMULATOR_ID;
 const macPid = process.env.ORBIT_MACOS_PID;
+const windowsAppPath = process.env.ORBIT_WINDOWS_APP_PATH;
 const chromeUrl = webUrl ? new URL('#/login', webUrl).href : undefined;
 
 export default defineConfig<DeviceBotTestOptions>({
@@ -23,6 +24,10 @@ export default defineConfig<DeviceBotTestOptions>({
     ...(macPid ? [{
       name: 'macos',
       use: { deviceBotOptions: { deviceId: 'macos-host', source: 'flutter' as const } },
+    }] : []),
+    ...(windowsAppPath ? [{
+      name: 'windows',
+      use: { deviceBotOptions: { deviceId: 'windows-host', source: 'flutter' as const } },
     }] : []),
     ...(chromeUrl ? [{ name: 'web', use: { deviceBotOptions: { chromeUrl, source: 'native' as const } } }] : []),
   ],

@@ -5,7 +5,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ho-doan/device-bot.git",
+    "url": "git+https://github.com/ho-doan/device-bot.git",
     "directory": "packages/device-bot-ts"
   },
   "type": "module",
@@ -20,6 +20,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "prepack": "npm run build",
+    "publish:npm": "npm publish --access public --registry https://registry.npmjs.org",
     "test": "npm run build && node --test test/sdk.test.mjs && playwright test --config test/device-bot.config.ts"
   },
   "peerDependencies": { "@playwright/test": "^1.56.0" },

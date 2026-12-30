@@ -30,6 +30,17 @@ Set `DEVICE_BOT_AUTH=local-qa-token` in the test shell. The SDK defaults to
 `http://127.0.0.1:3337/mcp`. Set `DEVICE_BOT_URL` to use a different server.
 The target device or Chrome installation belongs to the server machine.
 
+## Publish to npm
+
+Run these commands from `packages/device-bot-ts` using an npm account with
+publish access to the `@device-bot` scope. The package builds during publication.
+
+```sh
+npm login --registry https://registry.npmjs.org
+npm run publish:npm -- --dry-run
+npm run publish:npm
+```
+
 ## Playwright Test
 
 ```ts
@@ -146,6 +157,13 @@ those keys, the iOS report records the fallback to the corresponding control.
   lookup, Device Bot's macOS pointer input for focus, and System Events for
   typing. For credential replacement, the suite verifies the reported editor
   value is empty before typing the new password.
+- **Windows** — from `examples/flutter_app`, run `flutter build windows --debug`.
+  Set `ORBIT_WINDOWS_APP_PATH` to the absolute path of
+  `build/windows/x64/runner/Debug/flutter_app.exe`. Run MCP and Playwright in
+  the same unlocked Windows desktop session. The suite uses the local
+  `device-bot project windows-fixture` helper to start and stop Orbit per case.
+  Set `WINDOWS_DEVICE_BOT_BIN` if the matching Device Bot build is outside
+  `PATH`. Close existing Orbit fixture windows before running the suite.
 
 For the macOS SDK project, replace the PID below with Orbit's running PID and
 set the manifest on the shell that starts the server:
@@ -167,7 +185,8 @@ npx playwright test --config examples/device-bot.config.ts
 ```
 
 Set the variables for the targets you want to run, or use
-`--project web`, `--project android`, `--project ios-sim`, or `--project macos`.
+`--project web`, `--project android`, `--project ios-sim`, `--project macos`,
+or `--project windows`.
 
 Run `npm test` to check the SDK and Playwright integration against a local MCP
 test server without a physical device.

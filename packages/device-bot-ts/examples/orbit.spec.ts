@@ -1,11 +1,21 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { open, readFile } from 'node:fs/promises';
+import { win32 } from 'node:path';
 import { expect, test } from '@device-bot/sdk/test';
 import { DeviceBotToolError, LocatorTimeoutError } from '@device-bot/sdk';
 import type { Bounds, Device, Locator } from '@device-bot/sdk';
 
 const orbitAppIds = { android: 'com.example.flutter_app', 'ios-sim': 'com.example.flutter-myapp' };
+type TestInfo = ReturnType<typeof test.info>;
+const windowsFixtures = new WeakMap<TestInfo, { appPath: string; statePath: string }>();
 
 function isMac(device: Device) {
   return device.id === 'macos-host';
+}
+
+function isDesktop(device: Device) {
+  return isMac(device) || device.id === 'windows-host';
 }
 
 function isSimulator(device: Device) {
@@ -13,7 +23,43 @@ function isSimulator(device: Device) {
 }
 
 function usesIme(device: Device) {
-  return !isMac(device) && !isWeb(device);
+  return !isDesktop(device) && !isWeb(device);
+}
+
+async function windowsFixture(action: 'start' | 'stop', appPath: string, statePath: string) {
+  const logPath = win32.join(win32.dirname(statePath), `windows-fixture-${action}.log`);
+  const log = await open(logPath, 'w');
+  try {
+    // The detached Flutter app inherits these handles and outlives the helper.
+    const child = spawn(process.env.WINDOWS_DEVICE_BOT_BIN || 'device-bot', [
+      'project', 'windows-fixture', action, appPath, statePath,
+    ], { windowsHide: true, stdio: ['ignore', log.fd, log.fd] });
+    const [code, signal] = await once(child, 'exit');
+    if (code !== 0) {
+      const detail = (await readFile(logPath, 'utf8')).trim();
+      throw new Error(`Windows fixture ${action} failed (${code ?? signal}): ${detail || logPath}`);
+    }
+  } finally {
+    await log.close();
+  }
+}
+
+async function activateWindowsOrbit(device: Device, testInfo: TestInfo) {
+  const appPath = process.env.ORBIT_WINDOWS_APP_PATH;
+  if (!appPath || !win32.isAbsolute(appPath)) {
+    throw new Error('Set ORBIT_WINDOWS_APP_PATH to the absolute path of the Windows Orbit executable');
+  }
+  const statePath = testInfo.outputPath('windows-fixture.json');
+  await windowsFixture('start', appPath, statePath);
+  windowsFixtures.set(testInfo, { appPath, statePath });
+
+  const { processId } = JSON.parse(await readFile(statePath, 'utf8')) as { processId: number };
+  const { structuredContent } = await device.callTool<{ windows: { windowId: string; title: string }[] }>(
+    'mobile_list_windows', { processId },
+  );
+  const windows = structuredContent?.windows.filter(window => window.title === 'flutter_app') ?? [];
+  if (windows.length !== 1) throw new Error(`Expected one Orbit window for PID ${processId}, found ${windows.length}`);
+  await device.callTool('mobile_activate_app', { processId, windowId: windows[0].windowId });
 }
 
 async function activateMacOrbit(device: Device) {
@@ -40,7 +86,7 @@ async function orbitViewport(device: Device): Promise<Bounds | undefined> {
     const area = (bounds: typeof candidate.bounds) => (bounds.right - bounds.left) * (bounds.bottom - bounds.top);
     return !largest || area(candidate.bounds) > area(largest.bounds) ? candidate : largest;
   }, undefined);
-  if (isMac(device) && viewport) desktopViewports.set(device, viewport.bounds);
+  if (isDesktop(device) && viewport) desktopViewports.set(device, viewport.bounds);
   return viewport?.bounds ?? desktopViewports.get(device);
 }
 
@@ -63,8 +109,8 @@ async function scrollOrbit(device: Device, direction: 'up' | 'down') {
   const inset = isSimulator(device) ? 0.35 : 0.2;
   const upper = top + (bottom - top) * inset;
   const lower = bottom - (bottom - top) * inset;
-  if (isWeb(device) || isMac(device)) {
-    const distance = isMac(device) ? 240 : 650;
+  if (isWeb(device) || isDesktop(device)) {
+    const distance = isDesktop(device) ? 240 : 650;
     await device.scroll({ x, y: (top + bottom) / 2 }, { x: 0, y: direction === 'down' ? distance : -distance });
   } else {
     await device.swipe(
@@ -121,7 +167,7 @@ function editor(device: Device, testId: string) {
 
 function formSubmit(device: Device, kind: 'login' | 'reset') {
   // The Flutter bridge projects the shared ValueKey on this Orbit widget.
-  return device.getByTestId(isMac(device) ? 'submit-button' : kind === 'login' ? 'sign-in-button' : 'password-reset-button');
+  return device.getByTestId(isDesktop(device) ? 'submit-button' : kind === 'login' ? 'sign-in-button' : 'password-reset-button');
 }
 
 function isWeb(device: Device) {
@@ -272,7 +318,9 @@ async function openWebRoute(device: Device, route: string) {
 }
 
 test.beforeEach(async ({ device }, testInfo) => {
-  if (testInfo.project.name === 'android' || testInfo.project.name === 'ios-sim') {
+  if (testInfo.project.name === 'windows') {
+    await activateWindowsOrbit(device, testInfo);
+  } else if (testInfo.project.name === 'android' || testInfo.project.name === 'ios-sim') {
     const appId = orbitAppIds[testInfo.project.name];
     if (isSimulator(device)) await device.launchApp(appId);
     await device.terminateApp(appId);
@@ -296,6 +344,11 @@ test.beforeEach(async ({ device }, testInfo) => {
     await clickOrbit(device, device.getByTestId('rail-sign-out-button'));
   }
   await expect(label(device, 'Welcome back.')).toBeVisible({ timeout: 35_000 });
+});
+
+test.afterEach(async ({}, testInfo) => {
+  const fixture = windowsFixtures.get(testInfo);
+  if (fixture) await windowsFixture('stop', fixture.appPath, fixture.statePath);
 });
 
 test('IT-01 opens the demo workspace', async ({ device }, testInfo) => {
@@ -328,7 +381,7 @@ test('IT-02 validates the login form and accepts corrected credentials', async (
   await test.step('Enter an invalid email', async () => {
     await reveal(device, email, 'up');
     await fillOrbit(device, email, 'not-an-email', 'up');
-    if (isMac(device)) await expect(email).toHaveValue('not-an-email');
+    if (isDesktop(device)) await expect(email).toHaveValue('not-an-email');
     await fillOrbit(device, password, 'Orbit123!');
     await submitCredentials();
     await expect(invalidEmail).toBeVisible();
@@ -337,7 +390,7 @@ test('IT-02 validates the login form and accepts corrected credentials', async (
 
   await test.step('Sign in with the demo account', async () => {
     await fillOrbit(device, email, 'alex@orbit.demo', 'up');
-    if (isMac(device)) await expect(email).toHaveValue('alex@orbit.demo');
+    if (isDesktop(device)) await expect(email).toHaveValue('alex@orbit.demo');
     if (usesIme(device)) {
       await reveal(device, password);
       await password.click();

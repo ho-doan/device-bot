@@ -1,8 +1,9 @@
-package io.devicebot.uitree.v1;
+package io.devicebot.uitree.v2;
 
 import android.app.UiAutomation;
 import android.graphics.Point;
 import android.graphics.Rect;
+import android.os.Build;
 import android.util.Xml;
 import android.view.Display;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -19,7 +20,9 @@ final class TreeSnapshot {
 
     @SuppressWarnings("deprecation")
     static byte[] capture(UiAutomation automation, Display display) throws IOException {
-        automation.clearCache();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            automation.clearCache();
+        }
         AccessibilityNodeInfo root = automation.getRootInActiveWindow();
         if (root == null || display == null) return NO_SNAPSHOT;
 

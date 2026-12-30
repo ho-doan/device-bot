@@ -21,7 +21,7 @@ mkdir -p "$work/classes" "$work/dex"
 javac --release 8 -Xlint:-options -classpath "$platform" -d "$work/classes" \
     TreeInstrumentation.java TreeSnapshot.java
 jar cf "$work/helper.jar" -C "$work/classes" .
-"$tools/d8" --lib "$platform" --min-api 34 --output "$work/dex" "$work/helper.jar"
+"$tools/d8" --lib "$platform" --min-api 31 --output "$work/dex" "$work/helper.jar"
 "$tools/aapt2" link -o "$work/unsigned.apk" -I "$platform" --manifest AndroidManifest.xml
 zip -qj "$work/unsigned.apk" "$work/dex/classes.dex"
 "$tools/zipalign" -f 4 "$work/unsigned.apk" "$work/aligned.apk"

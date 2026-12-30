@@ -1,10 +1,10 @@
 # Android UI tree helper
 
 `ui-tree-helper.apk` is embedded in the Device Bot binary. It has no launcher
-activity. Instrumentation targets its own APK and uses public Android 14
-APIs to read the active accessibility tree. The request protocol only reads
-snapshots. The helper binds device loopback, authenticates a single backend
-connection and exits when that connection closes.
+activity. Instrumentation targets its own APK and uses public APIs on
+Android 12 (API 31) and later to read the active accessibility tree. The
+request protocol only reads snapshots. The helper binds device loopback,
+authenticates a single backend connection and exits when that connection closes.
 
 To rebuild the APK, use a JDK, Android platform 34 and Android Build Tools
 36.0.0. Point `ANDROID_SDK_ROOT` at the SDK and run `sh build.sh` in this

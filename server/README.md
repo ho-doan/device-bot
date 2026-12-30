@@ -161,7 +161,7 @@ iOS Simulators that are shut down also have **Start** in QC.
 ### Android UI tree helper
 
 Start the backend with `DEVICE_BOT_ANDROID_UI_HELPER=1` to use the bundled
-instrumentation on Android 14 or later (API 34+).
+instrumentation on Android 12 or later (API 31+).
 
 ```bash
 DEVICE_BOT_ANDROID_UI_HELPER=1 device-bot mcp
@@ -169,7 +169,8 @@ DEVICE_BOT_ANDROID_UI_HELPER=1 device-bot mcp
 
 The first tree read installs the helper APK on the selected device and starts
 one helper per ADB serial. UI Map, flow replay and Live share that helper.
-It reads the active accessibility tree without the stock dumper's fixed idle
+It reads the active accessibility tree in screen coordinates, including
+controls near the navigation bar, and avoids the stock dumper's fixed idle
 wait. Devices with unsupported APIs or unavailable helpers use the ADB
 `uiautomator dump` path. Use one opted-in backend per device and close it
 before starting another Android instrumentation tool.

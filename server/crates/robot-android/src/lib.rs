@@ -72,7 +72,7 @@ impl AndroidRobot<TokioCommandRunner> {
         Self::with_runner_and_artifact_dir(adb_path, artifact_dir, TokioCommandRunner)
     }
 
-    /// Use the bundled instrumentation for Android UI tree reads on API 34 and later.
+    /// Use the bundled instrumentation for Android UI tree reads on API 31 and later.
     pub fn with_ui_tree_helper(mut self) -> Self {
         self.ui_tree_helper = true;
         self

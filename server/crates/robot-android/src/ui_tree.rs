@@ -20,8 +20,9 @@ use uuid::Uuid;
 use crate::{helper_command, parse_uiautomator_xml};
 
 const APK: &[u8] = include_bytes!("../ui-tree-helper/ui-tree-helper.apk");
-const PACKAGE: &str = "io.devicebot.uitree.v1";
-const COMPONENT: &str = "io.devicebot.uitree.v1/.TreeInstrumentation";
+const PACKAGE: &str = "io.devicebot.uitree.v2";
+const COMPONENT: &str = "io.devicebot.uitree.v2/.TreeInstrumentation";
+const MIN_ANDROID_API: u32 = 31;
 const VERSION: u8 = 1;
 const SNAPSHOT: u8 = 1;
 const MAX_XML_BYTES: usize = 4 * 1024 * 1024;
@@ -298,9 +299,11 @@ async fn prepare_apk(adb: &str, serial: &str) -> io::Result<()> {
         .trim()
         .parse::<u32>()
         .unwrap_or(0)
-        < 34
+        < MIN_ANDROID_API
     {
-        return Err(io::Error::other("Android UI tree helper requires API 34"));
+        return Err(io::Error::other(format!(
+            "Android UI tree helper requires API {MIN_ANDROID_API}"
+        )));
     }
     let path = adb_command(adb, serial, &["shell", "pm", "path", PACKAGE], ADB_TIMEOUT).await?;
     if path.status.success() {

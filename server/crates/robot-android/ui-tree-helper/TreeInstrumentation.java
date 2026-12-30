@@ -1,4 +1,4 @@
-package io.devicebot.uitree.v1;
+package io.devicebot.uitree.v2;
 
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;

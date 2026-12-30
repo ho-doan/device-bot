@@ -88,7 +88,7 @@ try {
 | Start or select a target | `devices`, `bootDevice`, `device`, `openChrome`, `launchApp`, `terminateApp`, `goto` (Chrome) |
 | Locate an element | `getByTestId`, `getByRole`, `getByText`, `locator({ testId, role, text, name, focused })`, `first`, `last`, `nth` |
 | Interact | `click`, `dblclick`, `longPress`, `fill`, coordinate `tap`, `scroll`, `swipe`, `pressImeAction` |
-| Observe and collect evidence | `count`, `isVisible`, `waitFor`, `screenshot`, `elements` |
+| Observe and collect evidence | `count`, `isVisible`, `boundingBox`, `waitFor`, `screenshot`, `elements` |
 | Assert in a test | `toBeVisible`, `toBeHidden`, `toHaveCount`, `toHaveText`, `toHaveValue`, with `.not` |
 | Call other MCP tools | `bot.callTool(name, args)` or `device.callTool(name, args)` with the selected `deviceId` |
 
@@ -122,9 +122,12 @@ or focus it first and use `locator({ role: 'textbox', focused: true })`.
 ## Orbit Flutter examples
 
 [The example suite](examples/orbit.spec.ts) uses Orbit's demo app from
-[`examples/flutter_app`](../../examples/flutter_app). It covers the demo
-workspace, login validation, and checklist counter from
-[the existing Orbit flows](../../examples/flutter_app/automation_test).
+[`examples/flutter_app`](../../examples/flutter_app). It adapts IT-01 through
+IT-09 from [the existing Orbit flows](../../examples/flutter_app/automation_test).
+The same spec covers demo login, validation, password visibility and input
+handling, password reset, checklist and Account navigation, and sign-out.
+Web checks direct requests for protected routes. Android uses the software
+keyboard's Next and Done actions.
 
 - **Android** — install the Orbit debug APK on an emulator and set
   `DEVICE_BOT_DEVICE_ID` to its ADB ID. The suite relaunches Orbit before each test.

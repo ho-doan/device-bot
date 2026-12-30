@@ -23,6 +23,13 @@ export class DeviceBotToolError extends DeviceBotError {
   }
 }
 
+export class DeviceBotRequestTimeoutError extends DeviceBotError {
+  constructor(operation: string, options: ErrorOptions) {
+    super(`${operation}: request timed out`, options);
+    this.name = 'DeviceBotRequestTimeoutError';
+  }
+}
+
 interface RpcResponse<T> {
   jsonrpc: '2.0';
   id: number;
@@ -134,8 +141,8 @@ export class HttpSession {
       redirect: 'error',
       signal,
     }).catch((cause: unknown) => {
-      const detail = signal.aborted ? 'request timed out' : 'could not reach the Device Bot server';
-      throw new DeviceBotError(`${operation}: ${detail}`, { cause });
+      if (signal.aborted) throw new DeviceBotRequestTimeoutError(operation, { cause });
+      throw new DeviceBotError(`${operation}: could not reach the Device Bot server`, { cause });
     });
     if (!response.ok && !(allowMissing && response.status === 404)) {
       await response.body?.cancel();

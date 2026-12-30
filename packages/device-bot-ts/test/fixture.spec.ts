@@ -5,22 +5,24 @@ import { element, serveMcp, structured, token } from './mcp-fixture.mjs';
 
 const integration = test.extend<{ server: Awaited<ReturnType<typeof serveMcp>> }>({
   server: async ({}, use) => {
-    let sent = false;
+    let submitted = false;
     let typed = '';
-    let messageReads = 0;
-    let toastReads = 0;
+    let workspaceReads = 0;
+    let progressReads = 0;
     const server = await serveMcp((name, args) => {
       if (name === 'mobile_type_keys') {
         typed = args.text;
       } else if (name === 'mobile_click_on_screen_at_coordinates' && args.x === 60) {
-        sent = true;
+        submitted = true;
       } else if (name === 'mobile_list_elements_on_screen') {
         const entries = [
-          element('chat-message-input', { elementType: 'textField', focused: true, value: typed }),
-          element('chat-message-send', { bounds: { left: 50, top: 0, right: 70, bottom: 20 } }),
+          element('email-field', { elementType: 'textField', focused: true, value: typed }),
+          element('sign-in-button', { bounds: { left: 50, top: 0, right: 70, bottom: 20 } }),
         ];
-        if (sent && ++messageReads >= 2) entries.push(element('chat-message-new', { text: typed }));
-        if (sent && ++toastReads < 5) entries.push(element('sending', { text: 'Sending' }));
+        if (submitted && ++workspaceReads >= 2) {
+          entries.push(element('workspace-heading', { text: 'A fresh start, Alex.' }));
+        }
+        if (submitted && ++progressReads < 5) entries.push(element('sign-in-progress', { text: 'Please wait' }));
         return structured({ elements: entries.filter(entry =>
           (!args.filter || entry.resourceId === args.filter || entry.text.includes(args.filter)) &&
           (!args.elementType || entry.elementType === args.elementType),
@@ -39,17 +41,17 @@ const integration = test.extend<{ server: Awaited<ReturnType<typeof serveMcp>> }
   },
 });
 
-integration('writes and verifies a chat message through the Playwright fixture', async ({ device }) => {
-  const input = device.locator({ testId: 'chat-message-input', role: 'textbox' });
-  const message = device.getByTestId('chat-message-new');
-  await expect(message).toHaveCount(0);
-  await expect(message).toBeHidden();
-  await integration.step('send message', async () => {
-    await input.fill('テスト');
-    await expect(input).toHaveValue('テスト');
-    await device.getByTestId('chat-message-send').click();
+integration('signs in to the demo workspace through the test fixture', async ({ device }) => {
+  const input = device.locator({ testId: 'email-field', role: 'textbox' });
+  const workspace = device.getByTestId('workspace-heading');
+  await expect(workspace).toHaveCount(0);
+  await expect(workspace).toBeHidden();
+  await integration.step('Sign in', async () => {
+    await input.fill('alex@orbit.demo');
+    await expect(input).toHaveValue('alex@orbit.demo');
+    await device.getByTestId('sign-in-button').click();
   });
-  await expect(message).toHaveText(/^テスト$/);
-  await expect(message).toBeVisible();
-  await expect(device.getByTestId('sending')).not.toBeVisible();
+  await expect(workspace).toHaveText('A fresh start, Alex.');
+  await expect(workspace).toBeVisible();
+  await expect(device.getByTestId('sign-in-progress')).not.toBeVisible();
 });

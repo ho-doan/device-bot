@@ -76,15 +76,15 @@ test('falls back after client-side matching, handles regex and rejects ambiguiti
 });
 
 test('fills a text field with a tap, clear, and literal input in its document context', async t => {
-  const webContext = { framePath: [{ name: 'compose' }] };
+  const webContext = { framePath: [{ name: 'account-form' }] };
   const { bot, calls } = await connect(t, name => {
     if (name === 'mobile_list_elements_on_screen') return structured({
-      elements: [element('chat-message-input', { elementType: 'textField', webContext })],
+      elements: [element('email-field', { elementType: 'textField', webContext })],
     });
   });
   const device = bot.device('chrome:page');
-  const text = '日本語 ${env:TEST_SEND_TEXT}';
-  const editor = device.locator({ testId: 'chat-message-input', role: 'textbox' });
+  const text = '日本語 ${env:FIXTURE_VALUE}';
+  const editor = device.locator({ testId: 'email-field', role: 'textbox' });
   await editor.fill(text);
   assert.deepEqual(calls.slice(1), [
     { name: 'mobile_click_on_screen_at_coordinates', arguments: { deviceId: device.id, x: 20, y: 30, webContext } },
@@ -94,6 +94,40 @@ test('fills a text field with a tap, clear, and literal input in its document co
   calls.length = 0;
   await editor.fill('');
   assert.equal(calls.length, 3, 'empty fill ends after clear');
+});
+
+test('waits for focus and reacquires the editor if clearing rebuilds it', async t => {
+  let focused = false;
+  let firstClear = true;
+  let webContext = { elementRef: 'initial' };
+  const { bot, calls } = await connect(t, (name, args) => {
+    if (name === 'mobile_list_elements_on_screen') return structured({
+      elements: [element('email', { elementType: 'textField', focused, webContext })],
+    });
+    if (name === 'mobile_click_on_screen_at_coordinates') focused = true;
+    if (name === 'mobile_type_keys' && args.clear) {
+      if (firstClear) {
+        firstClear = false;
+        focused = false;
+        return {
+          isError: true,
+          content: [{ type: 'text', text: 'invalid input: Focus an editable field before clearing text' }],
+        };
+      }
+      focused = false;
+      webContext = { elementRef: 'rebuilt' };
+    }
+  });
+  const editor = bot.device('chrome:page').locator({ testId: 'email', role: 'textbox' });
+  assert.deepEqual(await editor.boundingBox(), { x: 10, y: 20, width: 20, height: 20 });
+  await editor.fill('qa@example.org');
+  const actions = calls.filter(call => call.name !== 'mobile_list_elements_on_screen');
+  assert.deepEqual(actions.map(call => call.name), [
+    'mobile_click_on_screen_at_coordinates', 'mobile_type_keys',
+    'mobile_click_on_screen_at_coordinates', 'mobile_type_keys',
+    'mobile_click_on_screen_at_coordinates', 'mobile_type_keys',
+  ]);
+  assert.deepEqual(actions.at(-1).arguments.webContext, { elementRef: 'rebuilt' });
 });
 
 test('does not mistake tool errors or truncated snapshots for absence', async t => {

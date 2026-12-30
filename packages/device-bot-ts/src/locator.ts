@@ -1,7 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 
 import type { Device } from './index.js';
-import { DeviceBotError, DeviceBotToolError } from './transport.js';
+import { DeviceBotError, DeviceBotRequestTimeoutError, DeviceBotToolError } from './transport.js';
 import type { ElementSource, ElementType, Gesture, Role, Selector, TimeoutOptions, UIElement } from './types.js';
 
 const roleTypes: Partial<Record<Role, ElementType>> = {
@@ -132,6 +132,13 @@ export class Locator {
     return element !== undefined && hasVisibleBounds(element);
   }
 
+  async boundingBox(): Promise<{ x: number; y: number; width: number; height: number } | null> {
+    const element = this.#single(await this.#resolve(Infinity));
+    if (!element || !hasVisibleBounds(element)) return null;
+    const { left, top, right, bottom } = element.bounds;
+    return { x: left, y: top, width: right - left, height: bottom - top };
+  }
+
   /** Poll fresh snapshots until the condition holds. */
   async waitForMatch(
     condition: (elements: UIElement[]) => boolean,
@@ -157,20 +164,24 @@ export class Locator {
     deadline: number,
   ): Promise<T> {
     let observation = 'no snapshot received';
-    let readinessError: DeviceBotToolError | undefined;
+    let lastError: DeviceBotError | undefined;
     do {
       try {
         const elements = await this.#resolve(deadline);
-        readinessError = undefined;
+        lastError = undefined;
         observation = `last match count: ${elements.length}`;
         const result = check(elements);
         if (result !== undefined) return result;
       } catch (error) {
         if (error instanceof LocatorTimeoutError) break;
+        if (error instanceof DeviceBotRequestTimeoutError && performance.now() >= deadline - 1) {
+          lastError = error;
+          break;
+        }
         // The Chrome driver can time out while Flutter starts publishing its semantic tree.
         if (!(error instanceof DeviceBotToolError) || error.tool !== 'mobile_list_elements_on_screen' ||
             !error.detail.includes('Flutter Web accessibility did not become ready within ')) throw error;
-        readinessError = error;
+        lastError = error;
         observation = 'waiting for Flutter Web accessibility';
       }
       const wait = Math.min(200, deadline - performance.now());
@@ -179,7 +190,7 @@ export class Locator {
     } while (performance.now() < deadline);
     throw new LocatorTimeoutError(
       `Timed out waiting for ${this} ${description} (${observation})`,
-      { cause: readinessError },
+      { cause: lastError },
     );
   }
 
@@ -214,14 +225,38 @@ export class Locator {
     await this.#tap(await this.#actionable(deadline), { gesture: 'long_press', durationMs }, deadline);
   }
 
+  async #focusEditor(element: UIElement, deadline: number, retap = false): Promise<UIElement> {
+    if (element.focused && !retap) return element;
+    await this.#tap(element, {}, deadline);
+    if (element.focused === undefined) return element;
+    return this.#until(elements => {
+      const current = this.#single(elements);
+      return current?.focused && current.enabled ? current : undefined;
+    }, 'to receive editor focus', deadline);
+  }
+
   async fill(text: string, { timeout }: TimeoutOptions = {}): Promise<void> {
     const deadline = deadlineFor(timeout ?? this.device.actionTimeout);
     const element = await this.#actionable(deadline);
     if (element.elementType !== 'textField') {
       throw new DeviceBotError(`${this} must match a text field to use fill().`);
     }
-    if (!element.focused) await this.#tap(element, {}, deadline);
-    await this.device.clearText(element.webContext, remaining(deadline));
-    if (text !== '') await this.device.typeText(text, element.webContext, remaining(deadline));
+    let focused = await this.#focusEditor(element, deadline);
+    try {
+      await this.device.clearText(focused.webContext, remaining(deadline));
+    } catch (error) {
+      if (!(error instanceof DeviceBotToolError) || error.tool !== 'mobile_type_keys' ||
+          error.detail !== 'invalid input: Focus an editable field before clearing text') throw error;
+      // Chrome rejects this before editing if focus changed since the snapshot.
+      focused = await this.#focusEditor(await this.#actionable(deadline), deadline, true);
+      await this.device.clearText(focused.webContext, remaining(deadline));
+    }
+    if (text !== '') {
+      // Clearing can rebuild an editor and invalidate its accessibility handle.
+      const target = focused.focused === undefined
+        ? focused
+        : await this.#focusEditor(await this.#actionable(deadline), deadline);
+      await this.device.typeText(text, target.webContext, remaining(deadline));
+    }
   }
 }

@@ -1,7 +1,11 @@
+import { readFile } from 'node:fs/promises';
+
 import { expect, test } from '@device-bot/sdk/test';
 
 // The mock uses Node's test fixture server from sdk.test.mjs.
 import { element, serveMcp, structured, token } from './mcp-fixture.mjs';
+
+const videoBytes = Buffer.from('test video bytes');
 
 const integration = test.extend<{ server: Awaited<ReturnType<typeof serveMcp>> }>({
   server: async ({}, use) => {
@@ -14,6 +18,10 @@ const integration = test.extend<{ server: Awaited<ReturnType<typeof serveMcp>> }
         typed = args.text;
       } else if (name === 'mobile_click_on_screen_at_coordinates' && args.x === 60) {
         submitted = true;
+      } else if (name === 'mobile_stop_screen_recording') {
+        return structured({ recordingId: 'test-video' });
+      } else if (name === 'mobile_read_screen_recording_chunk') {
+        return structured({ offset: 0, size: videoBytes.length, data: videoBytes.toString('base64') });
       } else if (name === 'mobile_list_elements_on_screen') {
         const entries = [
           element('email-field', { elementType: 'textField', focused: true, value: typed }),
@@ -71,3 +79,26 @@ integration('requires an observed state for positive and negated assertions', as
   await expect(expect(button).toBeFocused({ timeout: 100 })).rejects.toThrow('to be focused');
   await expect(expect(missing).toBeDisabled({ timeout: 100 })).rejects.toThrow('to be disabled');
 });
+
+for (const video of ['on', 'retain-on-failure'] as const) {
+  const withVideo = integration.extend({
+    deviceBotOptions: async ({ server }, use, testInfo) => {
+      await use({ url: server.url, token, deviceId: 'emulator-test', video });
+      expect(server.calls.map(call => call.name)).toEqual([
+        'mobile_start_screen_recording', 'mobile_click_on_screen_at_coordinates', 'mobile_stop_screen_recording',
+        ...(video === 'on' ? ['mobile_read_screen_recording_chunk'] : []),
+      ]);
+      if (video === 'on') {
+        const [attachment] = testInfo.attachments;
+        expect(attachment).toMatchObject({ name: 'device-video', contentType: 'video/mp4' });
+        expect(await readFile(attachment.path!)).toEqual(videoBytes);
+      } else {
+        expect(testInfo.attachments).toEqual([]);
+      }
+    },
+  });
+
+  withVideo(`finalizes device video in ${video} mode`, async ({ device }) => {
+    await device.tap({ x: 20, y: 20 });
+  });
+}

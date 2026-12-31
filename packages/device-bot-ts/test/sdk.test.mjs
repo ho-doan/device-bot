@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -19,6 +19,46 @@ async function connect(t, runTool) {
   });
   return { bot, ...fixture };
 }
+
+test('finalizes a recording and downloads it in chunks to the SDK host', async t => {
+  const video = Buffer.concat([Buffer.alloc(64 * 1024, 7), Buffer.from([8, 9, 10])]);
+  const directory = await mkdtemp(join(tmpdir(), 'device-bot-video-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { bot, calls } = await connect(t, (name, args) => {
+    if (name === 'mobile_stop_screen_recording') return structured({ recordingId: 'finalized' });
+    if (name === 'mobile_read_screen_recording_chunk') {
+      const { offset } = args;
+      return structured({ offset, size: video.length, data: video.subarray(offset, offset + 64 * 1024).toString('base64') });
+    }
+  });
+  const device = bot.device('emulator-5556');
+  await device.startScreenRecording();
+  const { recordingId } = await device.stopScreenRecording();
+  const path = join(directory, 'artifacts', 'video.mp4');
+  await bot.downloadScreenRecording(recordingId, path);
+  assert.deepEqual(await readFile(path), video);
+  assert.deepEqual(calls, [
+    { name: 'mobile_start_screen_recording', arguments: { deviceId: device.id } },
+    { name: 'mobile_stop_screen_recording', arguments: { deviceId: device.id } },
+    { name: 'mobile_read_screen_recording_chunk', arguments: { recordingId: 'finalized', offset: 0 } },
+    { name: 'mobile_read_screen_recording_chunk', arguments: { recordingId: 'finalized', offset: 64 * 1024 } },
+  ]);
+});
+
+test('cleans up an invalid transfer and preserves an existing recording', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'device-bot-video-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const path = join(directory, 'video.mp4');
+  await writeFile(path, 'previous recording');
+  const { bot } = await connect(t, (name, { offset }) => {
+    if (name === 'mobile_read_screen_recording_chunk') {
+      return structured({ offset, size: 2, data: offset === 0 ? 'YQ==' : 'Yg==?' });
+    }
+  });
+  await assert.rejects(bot.downloadScreenRecording('invalid', path), /invalid recording data/);
+  assert.equal(await readFile(path, 'utf8'), 'previous recording');
+  assert.deepEqual(await readdir(directory), ['video.mp4']);
+});
 
 test('selects a Chrome page in its MCP session and releases it', async t => {
   const page = { id: 'chrome:session-page', name: 'Chrome', platform: 'chrome', state: 'available' };

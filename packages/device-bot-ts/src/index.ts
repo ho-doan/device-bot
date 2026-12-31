@@ -4,10 +4,11 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import { DeviceBotError, HttpSession } from './transport.js';
 import { Locator } from './locator.js';
+import { saveScreenRecording } from './recording.js';
 import type {
   AppTarget, AppWindow, Bounds, CapabilityReport, ConnectOptions, DeviceInfo, DeviceOptions,
   ElementQuery, Gesture, ImeAction, MatchOptions, Point, Role, RoleOptions, RunningApp,
-  ScreenshotOptions, Selector, TimeoutOptions, UIElement, WebContext, WebViewport, WindowQuery,
+  ScreenRecording, ScreenshotOptions, Selector, TimeoutOptions, UIElement, WebContext, WebViewport, WindowQuery,
 } from './types.js';
 
 export { DeviceBotError, DeviceBotToolError } from './transport.js';
@@ -28,6 +29,11 @@ export class DeviceBot {
 
   callTool<T = unknown>(name: string, args: Record<string, unknown> = {}, timeout?: number) {
     return this.session.tool<T>(name, args, timeout);
+  }
+
+  /** Save a video finalized in this MCP session to a local MP4 file. */
+  downloadScreenRecording(recordingId: string, path: string): Promise<void> {
+    return saveScreenRecording(this.session, recordingId, path);
   }
 
   async devices(): Promise<DeviceInfo[]> {
@@ -219,5 +225,19 @@ export class Device {
       await writeFile(path, bytes);
     }
     return bytes;
+  }
+
+  async startScreenRecording(): Promise<void> {
+    await this.callTool('mobile_start_screen_recording');
+  }
+
+  async stopScreenRecording(): Promise<ScreenRecording> {
+    const tool = 'mobile_stop_screen_recording';
+    const { structuredContent } = await this.callTool<ScreenRecording>(tool);
+    const recordingId = structuredContent?.recordingId;
+    if (typeof recordingId !== 'string' || !recordingId.trim()) {
+      throw new DeviceBotError(`${tool}: missing recording ID`);
+    }
+    return { recordingId };
   }
 }

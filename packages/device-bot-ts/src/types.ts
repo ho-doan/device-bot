@@ -162,4 +162,9 @@ export interface ScreenshotOptions {
   displayId?: string;
 }
 
+export interface ScreenRecording {
+  /** Opaque identifier for use with the DeviceBot session that finalized this recording. */
+  recordingId: string;
+}
+
 export type ImeAction = 'next' | 'done' | 'go' | 'search' | 'send';

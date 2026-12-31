@@ -10,6 +10,8 @@ export interface DeviceBotTestOptions {
     deviceId?: string;
     /** When set, starts a Chrome page in the test's session and navigates to this URL. */
     chromeUrl?: string;
+    /** Record the device during the test and attach an MP4 to the report. Defaults to 'off'. */
+    video?: 'off' | 'on' | 'retain-on-failure';
   };
 }
 
@@ -23,14 +25,31 @@ export const test = base.extend<DeviceBotTestOptions & { deviceBot: DeviceBot; d
       await bot.close();
     }
   },
-  device: async ({ deviceBot, deviceBotOptions }, use) => {
+  device: async ({ deviceBot, deviceBotOptions }, use, testInfo) => {
+    const { video = 'off' } = deviceBotOptions;
+    let device: Device;
     if (deviceBotOptions.chromeUrl) {
-      await use(await deviceBot.openChrome(deviceBotOptions.chromeUrl, deviceBotOptions));
+      device = await deviceBot.openChrome(deviceBotOptions.chromeUrl, deviceBotOptions);
+    } else {
+      const id = deviceBotOptions.deviceId ?? process.env.DEVICE_BOT_DEVICE_ID;
+      if (!id) throw new Error('Set deviceBotOptions.deviceId, deviceBotOptions.chromeUrl, or DEVICE_BOT_DEVICE_ID');
+      device = deviceBot.device(id, deviceBotOptions);
+    }
+    if (video === 'off') {
+      await use(device);
       return;
     }
-    const id = deviceBotOptions.deviceId ?? process.env.DEVICE_BOT_DEVICE_ID;
-    if (!id) throw new Error('Set deviceBotOptions.deviceId, deviceBotOptions.chromeUrl, or DEVICE_BOT_DEVICE_ID');
-    await use(deviceBot.device(id, deviceBotOptions));
+    await device.startScreenRecording();
+    try {
+      await use(device);
+    } finally {
+      const { recordingId } = await device.stopScreenRecording();
+      if (video === 'on' || testInfo.status !== testInfo.expectedStatus) {
+        const path = testInfo.outputPath('device-video.mp4');
+        await deviceBot.downloadScreenRecording(recordingId, path);
+        await testInfo.attach('device-video', { path, contentType: 'video/mp4' });
+      }
+    }
   },
 });
 

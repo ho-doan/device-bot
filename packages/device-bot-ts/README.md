@@ -16,7 +16,7 @@ npm pack
 ```
 
 ```sh
-npm install -D /path/to/device-bot/packages/device-bot-ts/device-bot-sdk-0.1.1.tgz @playwright/test
+npm install -D /path/to/device-bot/packages/device-bot-ts/device-bot-sdk-0.1.2.tgz @playwright/test
 ```
 
 For standalone scripts, install the tarball by itself. Start an HTTP server
@@ -77,6 +77,57 @@ For a shared native device, run one worker and set up app state in a hook.
 The SDK uses Device Bot for browser control, so these fixtures do not need a
 Playwright browser download.
 
+### Record device video
+
+For tests that use the `device` fixture, set `deviceBotOptions.video` to `'on'`
+to attach `device-video.mp4` to each test report. Use `'retain-on-failure'` to
+download and attach the video only when the test outcome differs from its expected
+status. The MCP server stores the original recording in its artifact directory.
+The default is `'off'`.
+
+```ts
+export default defineConfig<DeviceBotTestOptions>({
+  workers: 1,
+  use: { deviceBotOptions: { deviceId: 'emulator-5556', video: 'retain-on-failure' } },
+});
+```
+
+The fixture starts recording after selecting the device and finalizes the video
+before closing the MCP session. Recording requires a target that supports screen
+recording and a Device Bot server with `mobile_read_screen_recording_chunk`.
+Check `device.capabilities()` for the target's `screenRecording` status.
+
+### Try recording on each platform
+
+Run the [recording example](examples/recording.spec.ts) from `packages/device-bot-ts`
+after `npm ci` and `npm run build`. Each test starts recording the selected
+screen, waits about two seconds, and stops recording. It downloads the MP4,
+checks its file type, and attaches it to the Playwright result. This example
+runs without an Orbit app.
+
+```sh
+DEVICE_BOT_RECORDING_TARGETS=chrome npx playwright test --config examples/recording.config.ts
+```
+
+Select comma-separated targets available from the MCP server configured by
+`DEVICE_BOT_URL` and `DEVICE_BOT_AUTH`. The default target is `chrome`.
+
+```powershell
+$env:DEVICE_BOT_RECORDING_TARGETS = 'windows'
+npx playwright test --config examples/recording.config.ts
+```
+
+| Target | Setup |
+| --- | --- |
+| `android` | Set `DEVICE_BOT_DEVICE_ID` to the ADB ID of a connected device or booted emulator. |
+| `ios-sim` | Set `ORBIT_IOS_SIMULATOR_ID` to the UDID of a booted simulator. |
+| `ios-real` | Set `DEVICE_BOT_IOS_DEVICE` to the paired iPhone's ID. Connect it over USB and make its screen available in QuickTime. |
+| `macos` | Run MCP on macOS with Screen Recording permission and FFmpeg. This records the host display. |
+| `windows` | Run MCP in an unlocked Windows desktop session with FFmpeg (`gdigrab` and `libx264`). This records the desktop. |
+| `chrome` | Make Chrome and FFmpeg available to MCP. The test opens a dedicated Chrome page and optionally navigates to `ORBIT_WEB_URL`. |
+
+For setup details, see the [Device Bot platform guide](../../server/README.md#platform-support-and-known-gaps).
+
 ## Standalone TypeScript
 
 ```ts
@@ -100,8 +151,22 @@ try {
 | Locate an element | `getByTestId`, `getByRole`, `getByText`, `locator({ testId, role, text, name, focused })`, `first`, `last`, `nth` |
 | Interact | `click`, `dblclick`, `longPress`, `fill`, coordinate `tap`, `scroll`, `scrollWithin`, `swipe`, `pressImeAction` |
 | Observe and collect evidence | `capabilities`, `count`, `isVisible`, `boundingBox`, `inputValue`, `waitFor`, `screenshot`, `elements`, `viewport` (Chrome) |
+| Record device video | `device.startScreenRecording()`, `device.stopScreenRecording()`, `bot.downloadScreenRecording(recordingId, path)` |
 | Assert in a test | `toBeVisible`, `toBeHidden`, `toBeEnabled`, `toBeDisabled`, `toBeFocused`, `toBeChecked`, `toHaveCount`, `toHaveText`, `toHaveValue`, with `.not` |
 | Call other MCP tools | `bot.callTool(name, args)` or `device.callTool(name, args)` with the selected `deviceId` |
+
+Use the same `DeviceBot` session to start, finalize, and download a recording.
+The download writes the MP4 to a path on the SDK client's machine.
+
+```ts
+await device.startScreenRecording();
+try {
+  await device.getByTestId('demo-button').click();
+} finally {
+  const { recordingId } = await device.stopScreenRecording();
+  await bot.downloadScreenRecording(recordingId, 'artifacts/sign-in.mp4');
+}
+```
 
 Locators resolve against a fresh accessibility snapshot. `getByTestId` matches
 the exact `resourceId` exposed by the driver, such as a Flutter Semantics
@@ -206,6 +271,10 @@ npx playwright test --config examples/device-bot.config.ts
 Set the variables for the targets you want to run, or use
 `--project web`, `--project android`, `--project ios-sim`, `--project macos`,
 or `--project windows`.
+
+Set `ORBIT_VIDEO=on` for video attachments on every Orbit test, or
+`ORBIT_VIDEO=retain-on-failure` for unexpected outcomes only. By default,
+the Orbit suite runs with video disabled.
 
 Run `npm test` to check the SDK and Playwright integration against a local MCP
 test server without a physical device.

@@ -1,6 +1,6 @@
 {
   "name": "@device-bot/sdk",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "TypeScript SDK and Playwright Test fixtures for Device Bot",
   "license": "Apache-2.0",
   "repository": {

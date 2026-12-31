@@ -68,7 +68,7 @@ export class HttpSession {
       const { result, response } = await session.#rpc<{ protocolVersion: string }>('initialize', {
         protocolVersion: '2025-11-25',
         capabilities: {},
-        clientInfo: { name: '@device-bot/sdk', version: '0.1.0' },
+        clientInfo: { name: '@device-bot/sdk', version: '0.1.1' },
       });
       const id = response.headers.get('mcp-session-id');
       if (!id) throw new DeviceBotError('Device Bot did not return an MCP session ID');

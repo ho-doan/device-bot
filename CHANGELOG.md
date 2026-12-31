@@ -1,3 +1,12 @@
+## 0.1.31 — 2026-12-31
+
+* Report the foreground window when listing Windows app windows.
+* Add typed SDK APIs for device readiness, desktop window selection, and the
+  browser viewport. Support verified editor fills, scrolling within bounds,
+  clipped native clicks, and retrying assertions for focus and control state.
+* Run the Orbit sign-in and reset scenarios through shared SDK helpers across
+  desktop, mobile, and web targets.
+
 ## 0.1.30 — 2026-12-30
 
 * Fix Windows text clearing by holding Ctrl through Select All and sending the

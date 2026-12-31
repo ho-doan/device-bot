@@ -16,7 +16,7 @@ npm pack
 ```
 
 ```sh
-npm install -D /path/to/device-bot/packages/device-bot-ts/device-bot-sdk-0.1.0.tgz @playwright/test
+npm install -D /path/to/device-bot/packages/device-bot-ts/device-bot-sdk-0.1.1.tgz @playwright/test
 ```
 
 For standalone scripts, install the tarball by itself. Start an HTTP server

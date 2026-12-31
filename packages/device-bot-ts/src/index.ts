@@ -4,8 +4,9 @@ import { dirname } from 'node:path';
 import { DeviceBotError, HttpSession } from './transport.js';
 import { Locator } from './locator.js';
 import type {
-  ConnectOptions, DeviceInfo, DeviceOptions, ElementQuery, Gesture, ImeAction, MatchOptions,
-  Point, Role, RoleOptions, ScreenshotOptions, Selector, UIElement, WebContext,
+  AppTarget, AppWindow, CapabilityReport, ConnectOptions, DeviceInfo, DeviceOptions,
+  ElementQuery, Gesture, ImeAction, MatchOptions, Point, Role, RoleOptions, RunningApp,
+  ScreenshotOptions, Selector, UIElement, WebContext, WebViewport,
 } from './types.js';
 
 export { DeviceBotError, DeviceBotToolError } from './transport.js';
@@ -90,6 +91,14 @@ export class Device {
     return this.locator({ role, ...options });
   }
 
+  async capabilities(): Promise<CapabilityReport> {
+    const { structuredContent: report } = await this.callTool<CapabilityReport>('mobile_get_capabilities');
+    if (!report?.capabilities || report.deviceId !== this.id) {
+      throw new DeviceBotError('mobile_get_capabilities: missing readiness for the selected device');
+    }
+    return report;
+  }
+
   async launchApp(appId: string): Promise<void> {
     await this.callTool('mobile_launch_app', { appId });
   }
@@ -98,8 +107,36 @@ export class Device {
     await this.callTool('mobile_terminate_app', { appId });
   }
 
+  async listRunningApps(): Promise<RunningApp[]> {
+    const { structuredContent } = await this.callTool<{ apps: RunningApp[] }>('mobile_list_running_apps');
+    if (!Array.isArray(structuredContent?.apps)) {
+      throw new DeviceBotError('mobile_list_running_apps: missing apps');
+    }
+    return structuredContent.apps;
+  }
+
+  async listWindows(processId?: number): Promise<AppWindow[]> {
+    const { structuredContent } = await this.callTool<{ windows: AppWindow[] }>('mobile_list_windows', { processId });
+    if (!Array.isArray(structuredContent?.windows)) {
+      throw new DeviceBotError('mobile_list_windows: missing windows');
+    }
+    return structuredContent.windows;
+  }
+
+  async activateApp({ processId, windowId }: AppTarget): Promise<void> {
+    await this.callTool('mobile_activate_app', { processId, windowId });
+  }
+
   async goto(url: string): Promise<void> {
     await this.callTool('mobile_open_url', { url });
+  }
+
+  async viewport(): Promise<WebViewport> {
+    const { structuredContent: viewport } = await this.callTool<WebViewport>('mobile_get_viewport');
+    if (!viewport || !Number.isFinite(viewport.width) || !Number.isFinite(viewport.height)) {
+      throw new DeviceBotError('mobile_get_viewport: missing viewport dimensions');
+    }
+    return viewport;
   }
 
   async elements(query: ElementQuery = {}, timeout?: number): Promise<UIElement[]> {

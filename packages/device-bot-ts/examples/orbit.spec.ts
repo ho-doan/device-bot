@@ -54,12 +54,9 @@ async function activateWindowsOrbit(device: Device, testInfo: TestInfo) {
   windowsFixtures.set(testInfo, { appPath, statePath });
 
   const { processId } = JSON.parse(await readFile(statePath, 'utf8')) as { processId: number };
-  const { structuredContent } = await device.callTool<{ windows: { windowId: string; title: string }[] }>(
-    'mobile_list_windows', { processId },
-  );
-  const windows = structuredContent?.windows.filter(window => window.title === 'flutter_app') ?? [];
+  const windows = (await device.listWindows(processId)).filter(window => window.title === 'flutter_app');
   if (windows.length !== 1) throw new Error(`Expected one Orbit window for PID ${processId}, found ${windows.length}`);
-  await device.callTool('mobile_activate_app', { processId, windowId: windows[0].windowId });
+  await device.activateApp(windows[0]);
 }
 
 async function activateMacOrbit(device: Device) {
@@ -67,7 +64,7 @@ async function activateMacOrbit(device: Device) {
   if (!Number.isInteger(processId) || processId <= 0) {
     throw new Error('Set ORBIT_MACOS_PID to the running Orbit fixture PID');
   }
-  await device.callTool('mobile_activate_app', { processId });
+  await device.activateApp({ processId });
 }
 const workspaceTitle = 'A fresh start, Alex.';
 const desktopViewports = new WeakMap<Device, Bounds>();
@@ -95,10 +92,7 @@ async function scrollOrbit(device: Device, direction: 'up' | 'down') {
   const bounds = await orbitViewport(device);
   if (!bounds) {
     if (!isWeb(device)) throw new Error('Orbit scroll viewport is unavailable');
-    const { structuredContent: window } = await device.callTool<{ width: number; height: number }>(
-      'mobile_get_viewport',
-    );
-    if (!window) throw new Error('Chrome viewport is unavailable');
+    const window = await device.viewport();
     await device.scroll({ x: window.width / 2, y: window.height / 2 }, {
       x: 0, y: direction === 'down' ? 650 : -650,
     });
@@ -123,10 +117,7 @@ async function scrollOrbit(device: Device, direction: 'up' | 'down') {
 
 async function reveal(device: Device, locator: Locator, direction: 'up' | 'down' = 'down') {
   if (isWeb(device)) {
-    const { structuredContent: viewport } = await device.callTool<{ width: number; height: number }>(
-      'mobile_get_viewport',
-    );
-    if (!viewport) throw new Error('Chrome viewport is unavailable');
+    const viewport = await device.viewport();
     for (let attempt = 0; attempt < 3; attempt++) {
       const bounds = await locator.boundingBox();
       if (!bounds) {
@@ -448,7 +439,8 @@ test('IT-04 rejects wrong credentials, preserves the form and accepts retry', as
     await email.longPress({ durationMs: 1 });
     await changePasswordVisibility(device, false);
   } else if (isWeb(device)) {
-    await fillOrbit(device, password, demoPassword);
+    await reveal(device, password);
+    await password.fill(demoPassword, { verify: true });
     await changePasswordVisibility(device, false);
   } else {
     await changePasswordVisibility(device, false);

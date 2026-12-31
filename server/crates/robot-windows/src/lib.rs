@@ -214,6 +214,7 @@ struct WindowProcess {
     name: String,
     window_id: String,
     title: String,
+    focused: bool,
 }
 
 fn parse_window_processes(output: &[u8]) -> Result<Vec<WindowProcess>, RobotError> {
@@ -258,6 +259,10 @@ fn parse_window_processes(output: &[u8]) -> Result<Vec<WindowProcess>, RobotErro
                     .and_then(Value::as_str)
                     .unwrap_or_default()
                     .to_owned(),
+                focused: object
+                    .get("focused")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
             })
         })
         .collect()

@@ -214,7 +214,7 @@ impl Robot for WindowsRobot {
                 } else {
                     window.title
                 },
-                focused: false,
+                focused: window.focused,
             })
             .collect())
     }

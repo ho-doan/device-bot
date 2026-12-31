@@ -14,6 +14,39 @@ export interface DeviceInfo {
   state: 'available' | 'offline' | 'unauthorized' | 'unknown';
 }
 
+export interface RunningApp {
+  processId: number;
+  name: string;
+  bundleId?: string;
+}
+
+export interface AppTarget {
+  processId: number;
+  windowId?: string;
+}
+
+export interface AppWindow extends AppTarget {
+  windowId: string;
+  title: string;
+  focused: boolean;
+}
+
+export type CapabilityStatus = 'available' | 'blocked' | 'unsupported' | 'unknown';
+
+export interface Capability {
+  status: CapabilityStatus;
+  reason: string;
+}
+
+export interface CapabilityReport {
+  hostOs: string;
+  deviceId: string;
+  capabilities: Record<
+    'discovery' | 'launch' | 'input' | 'screenshot' | 'elements' | 'screenRecording' | 'observation',
+    Capability
+  >;
+}
+
 export type ElementSource = 'auto' | 'native' | 'flutter';
 
 export type ElementType =
@@ -77,6 +110,11 @@ export interface TimeoutOptions {
   timeout?: number;
 }
 
+export interface FillOptions extends TimeoutOptions {
+  /** Wait for the driver to report the exact editor value. Use for readable editors. */
+  verify?: boolean;
+}
+
 export interface DeviceOptions {
   source?: ElementSource;
   /** Default timeout for locator actions and waitFor, in milliseconds. */
@@ -93,6 +131,13 @@ export interface ElementQuery {
 export interface Point {
   x: number;
   y: number;
+}
+
+export interface WebViewport {
+  width: number;
+  height: number;
+  contentWidth: number;
+  contentHeight: number;
 }
 
 export type Gesture =

@@ -47,7 +47,7 @@ integration('signs in to the demo workspace through the test fixture', async ({ 
   await expect(workspace).toHaveCount(0);
   await expect(workspace).toBeHidden();
   await integration.step('Sign in', async () => {
-    await input.fill('alex@orbit.demo');
+    await input.fill('alex@orbit.demo', { verify: true });
     await expect(input).toHaveValue('alex@orbit.demo');
     await device.getByTestId('sign-in-button').click();
   });

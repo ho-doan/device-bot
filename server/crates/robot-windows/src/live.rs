@@ -209,13 +209,17 @@ public static class DeviceBotWindowList {{
   public static string Title(IntPtr h) {{ var text=new StringBuilder(32768); GetWindowText(h,text,text.Capacity); return text.ToString(); }}
 }}
 '@
+$foregroundWindow = [DeviceBotLive]::GetForegroundWindow()
 $rows = @([DeviceBotWindowList]::Handles() | ForEach-Object {{
   $h = [IntPtr]$_; $owner = [uint32]0
   [void][DeviceBotLive]::GetWindowThreadProcessId($h, [ref]$owner)
   if ($owner -ne 0 -and ({pid} -eq 0 -or $owner -eq {pid})) {{
     $process = Get-Process -Id $owner -ErrorAction SilentlyContinue
     if ($null -ne $process) {{
-      [pscustomobject]@{{ processId=$owner; name=$process.ProcessName; windowId=[string]$h.ToInt64(); title=[DeviceBotWindowList]::Title($h) }}
+      [pscustomobject]@{{
+        processId=$owner; name=$process.ProcessName; windowId=[string]$h.ToInt64()
+        title=[DeviceBotWindowList]::Title($h); focused=($h -eq $foregroundWindow)
+      }}
     }}
   }}
 }})

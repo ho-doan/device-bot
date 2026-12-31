@@ -96,10 +96,10 @@ try {
 
 | Use case | APIs |
 | --- | --- |
-| Start or select a target | `devices`, `bootDevice`, `device`, `openChrome`, `launchApp`, `terminateApp`, `goto` (Chrome) |
+| Start or select a target | `devices`, `bootDevice`, `device`, `openChrome`, `launchApp`, `terminateApp`, `goto` (Chrome), `listRunningApps`, `listWindows`, `activateApp` (desktop) |
 | Locate an element | `getByTestId`, `getByRole`, `getByText`, `locator({ testId, role, text, name, focused })`, `first`, `last`, `nth` |
 | Interact | `click`, `dblclick`, `longPress`, `fill`, coordinate `tap`, `scroll`, `swipe`, `pressImeAction` |
-| Observe and collect evidence | `count`, `isVisible`, `boundingBox`, `waitFor`, `screenshot`, `elements` |
+| Observe and collect evidence | `capabilities`, `count`, `isVisible`, `boundingBox`, `inputValue`, `waitFor`, `screenshot`, `elements`, `viewport` (Chrome) |
 | Assert in a test | `toBeVisible`, `toBeHidden`, `toHaveCount`, `toHaveText`, `toHaveValue`, with `.not` |
 | Call other MCP tools | `bot.callTool(name, args)` or `device.callTool(name, args)` with the selected `deviceId` |
 
@@ -129,6 +129,17 @@ Playwright's expect timeout unless overridden. Requests have a separate
 to expose the editor value. Use `fill` on a locator that resolves to the
 actual editor. If an ID labels a wrapper, inspect the tree for the text field
 or focus it first and use `locator({ role: 'textbox', focused: true })`.
+Use `fill(text, { verify: true })` when the driver exposes the editor value
+and the next step depends on an exact match. The SDK waits within the same
+action timeout. Use `inputValue()` to wait for and read the value, including
+an empty string. For protected editors, use the outcome of the form as the
+assertion.
+
+On desktop, list the app windows with `device.listWindows(processId)` and
+pass a selected window to `device.activateApp(window)`. Use
+`device.capabilities()` for the server's read-only readiness report. Its
+statuses are `available`, `blocked`, `unsupported`, and `unknown` with a reason
+for each capability. This requires a server that exposes `mobile_get_capabilities`.
 
 ## Orbit Flutter examples
 

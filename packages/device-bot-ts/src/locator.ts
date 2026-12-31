@@ -2,7 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import type { Device } from './index.js';
 import { DeviceBotError, DeviceBotRequestTimeoutError, DeviceBotToolError } from './transport.js';
-import type { ElementSource, ElementType, Gesture, Role, Selector, TimeoutOptions, UIElement } from './types.js';
+import type { ElementSource, ElementType, FillOptions, Gesture, Role, Selector, TimeoutOptions, UIElement } from './types.js';
 
 const roleTypes: Partial<Record<Role, ElementType>> = {
   textbox: 'textField',
@@ -139,6 +139,14 @@ export class Locator {
     return { x: left, y: top, width: right - left, height: bottom - top };
   }
 
+  /** Wait for the value of a single editor. An empty string is observable. */
+  async inputValue({ timeout = this.device.actionTimeout }: TimeoutOptions = {}): Promise<string> {
+    return this.#until(elements => {
+      const value = this.#single(elements)?.value;
+      return typeof value === 'string' ? value : undefined;
+    }, 'to expose its editor value', deadlineFor(timeout));
+  }
+
   /** Poll fresh snapshots until the condition holds. */
   async waitForMatch(
     condition: (elements: UIElement[]) => boolean,
@@ -235,7 +243,7 @@ export class Locator {
     }, 'to receive editor focus', deadline);
   }
 
-  async fill(text: string, { timeout }: TimeoutOptions = {}): Promise<void> {
+  async fill(text: string, { timeout, verify = false }: FillOptions = {}): Promise<void> {
     const deadline = deadlineFor(timeout ?? this.device.actionTimeout);
     const element = await this.#actionable(deadline);
     if (element.elementType !== 'textField') {
@@ -257,6 +265,10 @@ export class Locator {
         ? focused
         : await this.#focusEditor(await this.#actionable(deadline), deadline);
       await this.device.typeText(text, target.webContext, remaining(deadline));
+    }
+    if (verify) {
+      await this.#until(elements => this.#single(elements)?.value === text ? true : undefined,
+        'to report the exact editor value after fill', deadline);
     }
   }
 }

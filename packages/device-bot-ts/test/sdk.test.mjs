@@ -38,6 +38,43 @@ test('selects a Chrome page in its MCP session and releases it', async t => {
   await assert.rejects(bot.devices(), /session is closed/);
 });
 
+test('reads readiness, desktop targets, and browser dimensions through typed methods', async t => {
+  const deviceId = 'windows-host';
+  const window = { processId: 32, windowId: '600', title: 'Orbit', focused: true };
+  const running = { processId: 32, name: 'flutter_app' };
+  const available = { status: 'available', reason: 'Interactive desktop' };
+  const report = {
+    hostOs: 'windows', deviceId,
+    capabilities: {
+      discovery: available, launch: available, screenshot: available, elements: available,
+      screenRecording: { status: 'unknown', reason: 'Recording depends on the environment' },
+      observation: { status: 'unsupported', reason: 'Browser only' },
+      input: { status: 'blocked', reason: 'The desktop is locked' },
+    },
+  };
+  const viewport = { width: 640, height: 480, contentWidth: 640, contentHeight: 960 };
+  const { bot, calls } = await connect(t, name => {
+    if (name === 'mobile_get_capabilities') return structured(report);
+    if (name === 'mobile_list_running_apps') return structured({ apps: [running] });
+    if (name === 'mobile_list_windows') return structured({ windows: [window] });
+    if (name === 'mobile_get_viewport') return structured(viewport);
+  });
+  const desktop = bot.device(deviceId);
+  assert.deepEqual(await desktop.capabilities(), report);
+  assert.deepEqual(await desktop.listRunningApps(), [running]);
+  const [selected] = await desktop.listWindows(running.processId);
+  assert.deepEqual(selected, window);
+  await desktop.activateApp(selected);
+  assert.deepEqual(await bot.device('chrome:page').viewport(), viewport);
+  assert.deepEqual(calls, [
+    { name: 'mobile_get_capabilities', arguments: { deviceId } },
+    { name: 'mobile_list_running_apps', arguments: { deviceId } },
+    { name: 'mobile_list_windows', arguments: { deviceId, processId: 32 } },
+    { name: 'mobile_activate_app', arguments: { deviceId, processId: 32, windowId: '600' } },
+    { name: 'mobile_get_viewport', arguments: { deviceId: 'chrome:page' } },
+  ]);
+});
+
 test('polls a fresh snapshot and clicks one exact ID when it becomes enabled', async t => {
   let reads = 0;
   const { bot, calls } = await connect(t, (name, args) => {
@@ -128,6 +165,47 @@ test('waits for focus and reacquires the editor if clearing rebuilds it', async 
     'mobile_click_on_screen_at_coordinates', 'mobile_type_keys',
   ]);
   assert.deepEqual(actions.at(-1).arguments.webContext, { elementRef: 'rebuilt' });
+});
+
+test('verified fill polls for the exact value and preserves empty input', async t => {
+  const text = '日本語 🎉 á';
+  let value = 'previous';
+  let pending;
+  const { bot, calls } = await connect(t, (name, args) => {
+    if (name === 'mobile_list_elements_on_screen') {
+      const snapshot = structured({ elements: [element('editor', { elementType: 'textField', value })] });
+      if (pending !== undefined) {
+        value = pending;
+        pending = undefined;
+      }
+      return snapshot;
+    }
+    if (name === 'mobile_type_keys') {
+      value = args.clear ? '' : args.text.slice(0, 3);
+      pending = args.clear ? undefined : args.text;
+    }
+  });
+  const editor = bot.device('chrome:page').getByTestId('editor');
+  await editor.fill(text, { verify: true });
+  assert.equal(await editor.inputValue(), text);
+  await editor.fill('', { verify: true });
+  assert.equal(await editor.inputValue(), '');
+  assert.deepEqual(calls.filter(call => call.name === 'mobile_type_keys').map(call => call.arguments.text), ['', text, '']);
+});
+
+test('unreadable editor values time out without retyping or disclosing the expected value', async t => {
+  const text = 'unobservable fixture value';
+  const { bot, calls } = await connect(t, name => {
+    if (name === 'mobile_list_elements_on_screen') {
+      return structured({ elements: [element('editor', { elementType: 'textField', text: 'Editor' })] });
+    }
+  });
+  const editor = bot.device('iphone:fixture').getByTestId('editor');
+  await assert.rejects(editor.inputValue({ timeout: 400 }), LocatorTimeoutError);
+  await assert.rejects(editor.fill(text, { verify: true, timeout: 400 }), error =>
+    error instanceof LocatorTimeoutError && error.message.includes('exact editor value') && !error.message.includes(text),
+  );
+  assert.equal(calls.filter(call => call.name === 'mobile_type_keys' && !call.arguments.clear).length, 1);
 });
 
 test('does not mistake tool errors or truncated snapshots for absence', async t => {

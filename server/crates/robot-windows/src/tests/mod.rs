@@ -21,6 +21,20 @@ fn window_list_keeps_titles_when_powershell_bytes_are_not_utf8() {
 }
 
 #[test]
+fn window_list_preserves_the_foreground_window_within_a_process() {
+    let windows = parse_window_processes(
+        br#"[{"processId":20,"windowId":"111","focused":false},{"processId":20,"windowId":"222","focused":true},{"processId":30,"windowId":"333"}]"#,
+    )
+    .unwrap();
+    let focused: Vec<_> = windows
+        .iter()
+        .filter(|window| window.focused)
+        .map(|window| window.window_id.as_str())
+        .collect();
+    assert_eq!(focused, ["222"]);
+}
+
+#[test]
 fn powershell_json_keeps_valid_escapes_and_rejects_broken_structure() {
     let value =
         parse_powershell_json(br#"{"title":"literal \\ud83d and \"quoted\"; \ud83d\ude00"}"#)

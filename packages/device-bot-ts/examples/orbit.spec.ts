@@ -54,16 +54,16 @@ async function activateWindowsOrbit(device: Device, testInfo: TestInfo) {
   windowsFixtures.set(testInfo, { appPath, statePath });
 
   const { processId } = JSON.parse(await readFile(statePath, 'utf8')) as { processId: number };
-  const windows = (await device.listWindows(processId)).filter(window => window.title === 'flutter_app');
-  if (windows.length !== 1) throw new Error(`Expected one Orbit window for PID ${processId}, found ${windows.length}`);
-  await device.activateApp(windows[0]);
+  const window = await device.waitForWindow({ processId, title: 'flutter_app' });
+  await device.activateApp(window);
 }
 
-async function activateMacOrbit(device: Device) {
+async function activateMacOrbit(device: Device, { waitForWindow = false } = {}) {
   const processId = Number(process.env.ORBIT_MACOS_PID);
   if (!Number.isInteger(processId) || processId <= 0) {
     throw new Error('Set ORBIT_MACOS_PID to the running Orbit fixture PID');
   }
+  if (waitForWindow) await device.waitForWindow({ processId });
   await device.activateApp({ processId });
 }
 const workspaceTitle = 'A fresh start, Alex.';
@@ -89,30 +89,14 @@ async function orbitViewport(device: Device): Promise<Bounds | undefined> {
 
 async function scrollOrbit(device: Device, direction: 'up' | 'down') {
   if (isMac(device)) await activateMacOrbit(device);
-  const bounds = await orbitViewport(device);
+  let bounds = await orbitViewport(device);
   if (!bounds) {
     if (!isWeb(device)) throw new Error('Orbit scroll viewport is unavailable');
-    const window = await device.viewport();
-    await device.scroll({ x: window.width / 2, y: window.height / 2 }, {
-      x: 0, y: direction === 'down' ? 650 : -650,
-    });
-    return;
+    const { width, height } = await device.viewport();
+    bounds = { left: 0, top: 0, right: width, bottom: height };
   }
-  const { left, right, top, bottom } = bounds;
-  const x = (left + right) / 2;
-  const inset = isSimulator(device) ? 0.35 : 0.2;
-  const upper = top + (bottom - top) * inset;
-  const lower = bottom - (bottom - top) * inset;
-  if (isWeb(device) || isDesktop(device)) {
-    const distance = isDesktop(device) ? 240 : 650;
-    await device.scroll({ x, y: (top + bottom) / 2 }, { x: 0, y: direction === 'down' ? distance : -distance });
-  } else {
-    await device.swipe(
-      { x, y: direction === 'down' ? lower : upper },
-      { x, y: direction === 'down' ? upper : lower },
-      { durationMs: 400 },
-    );
-  }
+  const distance = (bounds.bottom - bounds.top) * 0.4;
+  await device.scrollWithin(bounds, { x: 0, y: direction === 'down' ? distance : -distance });
 }
 
 async function reveal(device: Device, locator: Locator, direction: 'up' | 'down' = 'down') {
@@ -156,9 +140,12 @@ function editor(device: Device, testId: string) {
   return device.locator({ testId, role: 'textbox' });
 }
 
-function formSubmit(device: Device, kind: 'login' | 'reset') {
+const formSubmitIds = { login: 'sign-in-button', reset: 'password-reset-button' } as const;
+type Form = keyof typeof formSubmitIds;
+
+function formSubmit(device: Device, form: Form) {
   // The Flutter bridge projects the shared ValueKey on this Orbit widget.
-  return device.getByTestId(isDesktop(device) ? 'submit-button' : kind === 'login' ? 'sign-in-button' : 'password-reset-button');
+  return device.getByTestId(device.source === 'flutter' ? 'submit-button' : formSubmitIds[form]);
 }
 
 function isWeb(device: Device) {
@@ -231,23 +218,36 @@ async function openProfile(device: Device, direction: 'up' | 'down' = 'down') {
   if (isSimulator(device)) await expect(label(device, workspaceTitle)).toBeVisible();
   const profile = device.getByTestId('view-profile-button');
   await reveal(device, profile, direction);
+  await waitForStableBounds(profile);
+  await profile.click();
+  await expectAccount(device);
+}
+
+async function waitForStableBounds(locator: Locator) {
   let previous: string | undefined;
-  await profile.waitForMatch(([element]) => {
+  await locator.waitForMatch(([element]) => {
     const next = element?.enabled ? JSON.stringify(element.bounds) : undefined;
     const stable = next !== undefined && next === previous;
     previous = next;
     return stable;
   }, 'to settle after scrolling');
-  await profile.click();
-  await expectAccount(device);
 }
 
-async function submitLogin(device: Device, focusPassword = false) {
-  if (!usesIme(device)) {
-    await clickOrbit(device, formSubmit(device, 'login'));
-  } else {
-    if (focusPassword || isSimulator(device)) await clickOrbit(device, editor(device, 'password-field'));
-    await pressImeOrTap(device, 'done', 'sign-in-button');
+async function submitForm(
+  device: Device,
+  form: Form,
+  { focusPassword = false, disabledWhilePending = [] }: { focusPassword?: boolean; disabledWhilePending?: Locator[] } = {},
+) {
+  if (usesIme(device)) {
+    if (form === 'login' && (focusPassword || isSimulator(device))) {
+      await clickOrbit(device, editor(device, 'password-field'));
+    }
+    await pressImeOrTap(device, 'done', formSubmitIds[form]);
+    return;
+  }
+  await clickOrbit(device, formSubmit(device, form));
+  if (isWeb(device)) {
+    for (const field of disabledWhilePending) await expect(field).toBeDisabled({ timeout: 1_500 });
   }
 }
 
@@ -255,8 +255,8 @@ async function pressImeOrTap(device: Device, action: 'next' | 'done', testId: st
   try {
     await device.pressImeAction(action);
   } catch (error) {
-    if (!isSimulator(device) || !(error instanceof DeviceBotToolError) ||
-        !error.detail.includes(`IME action ${action} is not available on the keyboard`)) throw error;
+    if (!(error instanceof DeviceBotToolError) || error.tool !== 'mobile_press_ime_action' ||
+        !error.detail.endsWith(`IME action ${action} is not available on the keyboard`)) throw error;
     test.info().annotations.push({
       type: 'ios-ime-fallback',
       description: `XCTest did not expose ${action}. Used ${testId} instead.`,
@@ -265,8 +265,15 @@ async function pressImeOrTap(device: Device, action: 'next' | 'done', testId: st
   }
 }
 
-async function expectDisabled(locator: Locator) {
-  await locator.waitForMatch(([element]) => element?.enabled === false, 'to be disabled', 1_500);
+async function advanceToPassword(device: Device, password: Locator) {
+  if (!usesIme(device)) return;
+  await pressImeOrTap(device, 'next', 'password-field');
+  await expect(password).toBeFocused({ timeout: device.actionTimeout });
+}
+
+async function fillAndCheckEmail(device: Device, email: Locator, value: string) {
+  await fillOrbit(device, email, value, 'up');
+  if (device.source === 'flutter') await expect(email).toHaveValue(value);
 }
 
 async function openReset(device: Device) {
@@ -294,6 +301,34 @@ async function changePasswordVisibility(device: Device, visible: boolean) {
   await expect(expected).toBeVisible();
 }
 
+async function replaceRejectedPassword(device: Device, email: Locator, password: Locator) {
+  if (isMac(device)) {
+    // Changing the secure state first can leave Command-A targeting the previous editor.
+    await fillOrbit(device, password, demoPassword, 'down', true);
+    await reveal(device, password, 'up');
+    await expect(password).toHaveValue(demoPassword);
+    await reveal(device, email, 'up');
+    await email.longPress({ durationMs: 1 });
+  } else if (isWeb(device)) {
+    await reveal(device, password);
+    await password.fill(demoPassword, { verify: true });
+  } else {
+    await changePasswordVisibility(device, false);
+    await fillOrbit(device, password, demoPassword);
+    return;
+  }
+  await changePasswordVisibility(device, false);
+}
+
+async function expectWorkspaceAfterRetry(device: Device) {
+  const workspace = label(device, workspaceTitle);
+  if (isMac(device)) {
+    await expect(device.getByTestId('account-avatar-button')).toBeVisible();
+    await reveal(device, workspace, 'up');
+  }
+  await expect(workspace).toBeVisible();
+}
+
 async function signOut(device: Device) {
   await clickOrbit(device, device.getByTestId('sign-out-button'));
   await expect(label(device, 'Welcome back.')).toBeVisible();
@@ -308,6 +343,48 @@ async function openWebRoute(device: Device, route: string) {
   await expect(label(device, 'Welcome back.')).toBeVisible();
 }
 
+async function openAccountLogin(device: Device) {
+  if (isWeb(device)) {
+    await openWebRoute(device, '/account');
+  } else {
+    await openDemo(device);
+    await openProfile(device);
+    await signOut(device);
+  }
+}
+
+async function checkDirectRoutes(device: Device) {
+  if (!isWeb(device)) return;
+  await openWebRoute(device, '/home');
+  await expect(label(device, workspaceTitle)).toBeHidden();
+  await openWebRoute(device, '/account');
+  await expect(label(device, 'Alex Lane')).toBeHidden();
+}
+
+async function tapChecklistItem(device: Device, checkbox: Locator, testId: string) {
+  await waitForStableBounds(checkbox);
+  if (!isSimulator(device)) {
+    await checkbox.click();
+    return;
+  }
+  try {
+    await device.callTool('mobile_execute_ui_actions', { actions: [{ type: 'tap_element', filter: testId }] });
+  } catch (error) {
+    if (!(error instanceof DeviceBotToolError) || !error.detail.endsWith('tap_element_failed')) throw error;
+    const viewport = await orbitViewport(device);
+    if (!viewport) throw error;
+    await checkbox.click({ within: viewport });
+  }
+}
+
+async function expectCompletedChecklist(device: Device) {
+  if (isWeb(device)) await expect(device.getByText('3 of 3 tasks complete').first()).toBeVisible();
+  const completedCount = label(device, '3/3');
+  await scrollOrbit(device, 'up');
+  await reveal(device, completedCount, 'up');
+  await expect(completedCount).toBeVisible();
+}
+
 test.beforeEach(async ({ device }, testInfo) => {
   if (testInfo.project.name === 'windows') {
     await activateWindowsOrbit(device, testInfo);
@@ -318,7 +395,7 @@ test.beforeEach(async ({ device }, testInfo) => {
     await device.launchApp(appId);
     if (isSimulator(device)) await device.elements({ maxResults: 1 });
   } else if (isMac(device)) {
-    await activateMacOrbit(device);
+    await activateMacOrbit(device, { waitForWindow: true });
     // The registered window stays open across cases. Reset from Overview so
     // the login route returns to Home after the next sign-in.
     const avatar = device.getByTestId('account-avatar-button');
@@ -359,7 +436,6 @@ test('IT-02 validates the login form and accepts corrected credentials', async (
   const submit = formSubmit(device, 'login');
   const invalidEmail = label(device, 'Enter a valid email address.');
   const emptyPassword = label(device, 'Enter your password.');
-  const submitCredentials = () => submitLogin(device);
 
   await test.step('Check validation for empty fields', async () => {
     await reveal(device, submit);
@@ -370,23 +446,16 @@ test('IT-02 validates the login form and accepts corrected credentials', async (
   });
 
   await test.step('Enter an invalid email', async () => {
-    await reveal(device, email, 'up');
-    await fillOrbit(device, email, 'not-an-email', 'up');
-    if (isDesktop(device)) await expect(email).toHaveValue('not-an-email');
-    await fillOrbit(device, password, 'Orbit123!');
-    await submitCredentials();
+    await fillAndCheckEmail(device, email, 'not-an-email');
+    await fillOrbit(device, password, demoPassword);
+    await submitForm(device, 'login');
     await expect(invalidEmail).toBeVisible();
     await expect(emptyPassword).toBeHidden();
   });
 
   await test.step('Sign in with the demo account', async () => {
-    await fillOrbit(device, email, 'alex@orbit.demo', 'up');
-    if (isDesktop(device)) await expect(email).toHaveValue('alex@orbit.demo');
-    if (usesIme(device)) {
-      await reveal(device, password);
-      await password.click();
-    }
-    await submitCredentials();
+    await fillAndCheckEmail(device, email, demoEmail);
+    await submitForm(device, 'login', { focusPassword: true });
     await expect(label(device, workspaceTitle)).toBeVisible();
   });
 });
@@ -396,12 +465,9 @@ test('IT-03 preserves the password when toggling visibility', async ({ device })
   const password = editor(device, 'password-field');
   await expect(device.locator({ testId: 'password-toggle-button', name: 'Show password' })).toBeVisible();
   await fillOrbit(device, email, demoEmail);
-  if (usesIme(device)) {
-    await pressImeOrTap(device, 'next', 'password-field');
-    await password.waitForMatch(([field]) => field?.focused === true, 'to be focused');
-  }
+  await advanceToPassword(device, password);
   await fillOrbit(device, password, demoPassword);
-  await password.waitForMatch(([field]) => field?.focused === true, 'to be focused');
+  await expect(password).toBeFocused({ timeout: device.actionTimeout });
 
   for (let attempt = 0; attempt < 2; attempt++) {
     await changePasswordVisibility(device, true);
@@ -409,7 +475,7 @@ test('IT-03 preserves the password when toggling visibility', async ({ device })
     await changePasswordVisibility(device, false);
   }
 
-  await submitLogin(device, true);
+  await submitForm(device, 'login', { focusPassword: true });
   await expect(label(device, workspaceTitle)).toBeVisible();
 });
 
@@ -418,40 +484,15 @@ test('IT-04 rejects wrong credentials, preserves the form and accepts retry', as
   const password = editor(device, 'password-field');
   await fillOrbit(device, email, demoEmail);
   await fillOrbit(device, password, 'incorrect');
-  await submitLogin(device);
-  if (isWeb(device)) {
-    await expectDisabled(formSubmit(device, 'login'));
-    await expectDisabled(email);
-    await expectDisabled(password);
-  }
+  await submitForm(device, 'login', { disabledWhilePending: [formSubmit(device, 'login'), email, password] });
   await expect(label(device, rejection)).toBeVisible();
   await reveal(device, email);
   await expect(email).toHaveValue(demoEmail);
   await changePasswordVisibility(device, true);
   await expect(password).toHaveValue('incorrect');
-  if (isMac(device)) {
-    // Keep the editor readable while verifying the OS clear. Changing its
-    // secure state first can leave Command-A targeting the previous editor.
-    await fillOrbit(device, password, demoPassword, 'down', true);
-    await reveal(device, password, 'up');
-    await expect(password).toHaveValue(demoPassword);
-    await reveal(device, email, 'up');
-    await email.longPress({ durationMs: 1 });
-    await changePasswordVisibility(device, false);
-  } else if (isWeb(device)) {
-    await reveal(device, password);
-    await password.fill(demoPassword, { verify: true });
-    await changePasswordVisibility(device, false);
-  } else {
-    await changePasswordVisibility(device, false);
-    await fillOrbit(device, password, demoPassword);
-  }
-  await submitLogin(device);
-  if (isMac(device)) {
-    await expect(device.getByTestId('account-avatar-button')).toBeVisible();
-    await reveal(device, label(device, workspaceTitle), 'up');
-  }
-  await expect(label(device, workspaceTitle)).toBeVisible();
+  await replaceRejectedPassword(device, email, password);
+  await submitForm(device, 'login');
+  await expectWorkspaceAfterRetry(device);
 });
 
 test('IT-05 rejects password case and whitespace changes and normalizes email', async ({ device }) => {
@@ -460,13 +501,12 @@ test('IT-05 rejects password case and whitespace changes and normalizes email', 
   await fillOrbit(device, email, demoEmail);
   for (const wrongPassword of ['orbit123!', ' Orbit123! ', 'Orbit123! ']) {
     await fillOrbit(device, password, wrongPassword);
-    await submitLogin(device);
-    if (isWeb(device)) await expectDisabled(formSubmit(device, 'login'));
+    await submitForm(device, 'login', { disabledWhilePending: [formSubmit(device, 'login')] });
     await expect(label(device, rejection)).toBeVisible();
   }
   await fillOrbit(device, email, '  ALEX@ORBIT.DEMO  ', 'up');
   await fillOrbit(device, password, demoPassword);
-  await submitLogin(device);
+  await submitForm(device, 'login');
   await expect(label(device, workspaceTitle)).toBeVisible();
 });
 
@@ -479,38 +519,23 @@ test('IT-06 validates password reset and keeps demo credentials valid', async ({
   await clickOrbit(device, reset);
   await expect(label(device, 'Enter a valid email address.')).toBeVisible();
   await fillOrbit(device, email, 'someone@example.org');
-  if (usesIme(device)) {
-    await pressImeOrTap(device, 'done', 'password-reset-button');
-  } else {
-    await clickOrbit(device, reset);
-    if (isWeb(device)) {
-      await expectDisabled(email);
-      await expectDisabled(device.getByTestId('back-to-sign-in-button'));
-    }
-  }
+  await submitForm(device, 'reset', { disabledWhilePending: [email, device.getByTestId('back-to-sign-in-button')] });
   await expect(label(device, 'You’re all set.')).toBeVisible();
   await expect(label(device, 'Reset request simulated. This demo does not send email or change your password.')).toBeVisible();
   await backToLogin(device);
   await fillOrbit(device, email, demoEmail);
   await fillOrbit(device, editor(device, 'password-field'), demoPassword);
-  await submitLogin(device);
+  await submitForm(device, 'login');
   await expect(label(device, workspaceTitle)).toBeVisible();
 });
 
 test('IT-07 keeps the Account destination through reset cancellation and completion', async ({ device }) => {
-  if (isWeb(device)) {
-    await openWebRoute(device, '/account');
-  } else {
-    await openDemo(device);
-    await openProfile(device);
-    await signOut(device);
-  }
+  await openAccountLogin(device);
   await openReset(device);
   await backToLogin(device);
   await openReset(device);
   await fillOrbit(device, editor(device, 'email-field'), demoEmail);
-  if (usesIme(device)) await pressImeOrTap(device, 'done', 'password-reset-button');
-  else await clickOrbit(device, formSubmit(device, 'reset'));
+  await submitForm(device, 'reset');
   await expect(label(device, 'You’re all set.')).toBeVisible();
   await backToLogin(device);
   await openDemo(device);
@@ -525,50 +550,22 @@ test('IT-08 updates the checklist and opens Account from three controls', async 
   await expect(initialCount).toBeVisible();
   await scrollOrbit(device, 'down');
   for (const [task, checked] of [[1, false], [2, true], [3, true], [1, true]] as const) {
-    const checkbox = device.getByTestId(`task-${task}-checkbox`);
+    const testId = `task-${task}-checkbox`;
+    const checkbox = device.getByTestId(testId);
     await reveal(device, checkbox, task === 1 && checked ? 'up' : 'down');
-    if (task === 1 && !checked) {
-      await checkbox.waitForMatch(([element]) => element?.checked === true, 'to be initially checked');
-    }
-    await test.step(`Set task ${task} to ${checked ? 'checked' : 'unchecked'}`, async () => {
-      if (!isSimulator(device)) {
-        await checkbox.click();
-        return;
-      }
-      try {
-        await device.callTool('mobile_execute_ui_actions', {
-          actions: [{ type: 'tap_element', filter: `task-${task}-checkbox` }],
-        });
-      } catch (error) {
-        if (!(error instanceof DeviceBotToolError) || !error.detail.endsWith('tap_element_failed')) throw error;
-        const box = await checkbox.boundingBox();
-        const viewport = await orbitViewport(device);
-        if (!box || !viewport) throw error;
-        const left = Math.max(box.x, viewport.left);
-        const right = Math.min(box.x + box.width, viewport.right);
-        const top = Math.max(box.y, viewport.top);
-        const bottom = Math.min(box.y + box.height, viewport.bottom);
-        if (right <= left || bottom <= top) {
-          throw new Error(`Task ${task} is outside the iOS scroll viewport ${JSON.stringify({ box, viewport })}`, { cause: error });
-        }
-        await device.tap({ x: (left + right) / 2, y: (top + bottom) / 2 });
-      }
-    });
-    await checkbox.waitForMatch(
-      ([element]) => element?.checked === checked,
-      checked ? 'to be checked' : 'to be unchecked',
+    if (task === 1 && !checked) await expect(checkbox).toBeChecked({ timeout: device.actionTimeout });
+    await test.step(`Set task ${task} to ${checked ? 'checked' : 'unchecked'}`,
+      () => tapChecklistItem(device, checkbox, testId),
     );
+    const state = checked ? expect(checkbox) : expect(checkbox).not;
+    await state.toBeChecked({ timeout: device.actionTimeout });
     if (!checked) {
       const emptyCount = label(device, '0/3');
       if (!await emptyCount.isVisible()) await reveal(device, emptyCount, 'up');
       await expect(emptyCount).toBeVisible();
     }
   }
-  if (isWeb(device)) await expect(device.getByText('3 of 3 tasks complete').first()).toBeVisible();
-  const completedCount = label(device, '3/3');
-  await scrollOrbit(device, 'up');
-  await reveal(device, completedCount, 'up');
-  await expect(completedCount).toBeVisible();
+  await expectCompletedChecklist(device);
   for (const stat of ['20 min', 'Today']) {
     const target = label(device, stat);
     await reveal(device, target);
@@ -598,11 +595,6 @@ test('IT-09 signs out, returns to Account after login and protects direct routes
   await openDemo(device);
   await expectAccount(device);
   await signOut(device);
-  if (isWeb(device)) {
-    await openWebRoute(device, '/home');
-    await expect(label(device, workspaceTitle)).toBeHidden();
-    await openWebRoute(device, '/account');
-    await expect(label(device, 'Alex Lane')).toBeHidden();
-  }
+  await checkDirectRoutes(device);
   await testInfo.attach('signed-out', { body: await device.screenshot(), contentType: 'image/png' });
 });

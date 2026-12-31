@@ -96,11 +96,11 @@ try {
 
 | Use case | APIs |
 | --- | --- |
-| Start or select a target | `devices`, `bootDevice`, `device`, `openChrome`, `launchApp`, `terminateApp`, `goto` (Chrome), `listRunningApps`, `listWindows`, `activateApp` (desktop) |
+| Start or select a target | `devices`, `bootDevice`, `device`, `openChrome`, `launchApp`, `terminateApp`, `goto` (Chrome), `listRunningApps`, `listWindows`, `waitForWindow`, `activateApp` (desktop) |
 | Locate an element | `getByTestId`, `getByRole`, `getByText`, `locator({ testId, role, text, name, focused })`, `first`, `last`, `nth` |
-| Interact | `click`, `dblclick`, `longPress`, `fill`, coordinate `tap`, `scroll`, `swipe`, `pressImeAction` |
+| Interact | `click`, `dblclick`, `longPress`, `fill`, coordinate `tap`, `scroll`, `scrollWithin`, `swipe`, `pressImeAction` |
 | Observe and collect evidence | `capabilities`, `count`, `isVisible`, `boundingBox`, `inputValue`, `waitFor`, `screenshot`, `elements`, `viewport` (Chrome) |
-| Assert in a test | `toBeVisible`, `toBeHidden`, `toHaveCount`, `toHaveText`, `toHaveValue`, with `.not` |
+| Assert in a test | `toBeVisible`, `toBeHidden`, `toBeEnabled`, `toBeDisabled`, `toBeFocused`, `toBeChecked`, `toHaveCount`, `toHaveText`, `toHaveValue`, with `.not` |
 | Call other MCP tools | `bot.callTool(name, args)` or `device.callTool(name, args)` with the selected `deviceId` |
 
 Locators resolve against a fresh accessibility snapshot. `getByTestId` matches
@@ -114,7 +114,11 @@ to inspect the fields a target actually exposes.
 
 Actions wait for a single match with non-empty bounds and an enabled state.
 Visibility reflects the bounds in the snapshot. Use explicit scroll or swipe
-where needed. Selectors combine fields on the same node. The accessibility
+where needed. `device.scrollWithin(bounds, delta)` uses the driver's native
+scroll action and keeps the touch swipe inside the supplied region.
+Use `locator.click({ within: bounds })` with native screen bounds to click
+the visible part of a control inside a known viewport.
+Selectors combine fields on the same node. The accessibility
 snapshot has no portable parent/child contract, so DOM CSS and descendant
 selectors belong in browser tests. Narrow queries that reach the MCP result cap
 of 100 elements. In `source: 'auto'`, the SDK checks the native tree first and
@@ -125,6 +129,8 @@ Locator actions default to a 10-second timeout. Configure `actionTimeout` on
 the device or pass `{ timeout }` in milliseconds to an action. Assertions use
 Playwright's expect timeout unless overridden. Requests have a separate
 `requestTimeout` limit. `count()` and `isVisible()` read the current state.
+State assertions require an observed boolean, including `.not.toBeChecked()`
+and `.not.toBeFocused()`. An absent element or an unreported state times out.
 `toHaveText` reads the node's text field and `toHaveValue` requires the driver
 to expose the editor value. Use `fill` on a locator that resolves to the
 actual editor. If an ID labels a wrapper, inspect the tree for the text field
@@ -135,8 +141,10 @@ action timeout. Use `inputValue()` to wait for and read the value, including
 an empty string. For protected editors, use the outcome of the form as the
 assertion.
 
-On desktop, list the app windows with `device.listWindows(processId)` and
-pass a selected window to `device.activateApp(window)`. Use
+On desktop, use `device.waitForWindow({ processId, title })` when an app may
+open its window asynchronously. The title is optional for a single-window app.
+Pass a Windows window to `device.activateApp(window)`. On macOS, use
+`device.activateApp({ processId })` to bring the app forward. Use
 `device.capabilities()` for the server's read-only readiness report. Its
 statuses are `available`, `blocked`, `unsupported`, and `unknown` with a reason
 for each capability. This requires a server that exposes `mobile_get_capabilities`.

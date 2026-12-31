@@ -72,6 +72,20 @@ function single(elements: UIElement[]): UIElement | undefined {
   return elements[0];
 }
 
+function checkState(
+  locator: Locator,
+  state: 'enabled' | 'focused' | 'checked',
+  expected: boolean,
+  description: string,
+  isNot: boolean,
+  timeout: number,
+) {
+  return check(locator, elements => {
+    const actual = single(elements)?.[state];
+    return typeof actual === 'boolean' ? actual === expected : isNot;
+  }, description, isNot, timeout);
+}
+
 export const expect = baseExpect.extend({
   async toBeVisible(locator: Locator, options?: TimeoutOptions) {
     return check(locator, elements => {
@@ -84,6 +98,18 @@ export const expect = baseExpect.extend({
       const element = single(elements);
       return element === undefined || !hasVisibleBounds(element);
     }, 'to be hidden', this.isNot, options?.timeout ?? this.timeout);
+  },
+  async toBeEnabled(locator: Locator, options?: TimeoutOptions) {
+    return checkState(locator, 'enabled', true, 'to be enabled', this.isNot, options?.timeout ?? this.timeout);
+  },
+  async toBeDisabled(locator: Locator, options?: TimeoutOptions) {
+    return checkState(locator, 'enabled', false, 'to be disabled', this.isNot, options?.timeout ?? this.timeout);
+  },
+  async toBeFocused(locator: Locator, options?: TimeoutOptions) {
+    return checkState(locator, 'focused', true, 'to be focused', this.isNot, options?.timeout ?? this.timeout);
+  },
+  async toBeChecked(locator: Locator, options?: TimeoutOptions) {
+    return checkState(locator, 'checked', true, 'to be checked', this.isNot, options?.timeout ?? this.timeout);
   },
   async toHaveCount(locator: Locator, count: number, options?: TimeoutOptions) {
     if (!Number.isSafeInteger(count) || count < 0) throw new RangeError('Expected count must be a non-negative integer');

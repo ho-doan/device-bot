@@ -75,6 +75,35 @@ test('reads readiness, desktop targets, and browser dimensions through typed met
   ]);
 });
 
+test('waits for a desktop window and rejects ambiguous matches', async t => {
+  const window = { processId: 32, windowId: '600', title: 'Orbit', focused: false };
+  let reads = 0;
+  const { bot, calls } = await connect(t, () => {
+    const windows = [{ ...window, processId: 33 }];
+    if (++reads >= 2) windows.push(window);
+    if (reads >= 3) windows.push({ ...window, windowId: '601' });
+    return structured({ windows });
+  });
+  const desktop = bot.device('macos-host');
+  assert.deepEqual(await desktop.waitForWindow({ processId: 32, title: 'Orbit' }, { timeout: 1_000 }), window);
+  await assert.rejects(desktop.waitForWindow({ processId: 32 }), /Multiple windows match PID 32/);
+  assert.equal(calls.length, 3);
+  assert.ok(calls.every(call => call.name === 'mobile_list_windows'));
+});
+
+test('scrolls in either direction while keeping the touch path inside the region', async t => {
+  const { bot, calls } = await connect(t, () => undefined);
+  const device = bot.device('emulator-5556');
+  const bounds = { left: 10, top: 20, right: 110, bottom: 220 };
+  await device.scrollWithin(bounds, { x: 0, y: 100 });
+  await device.scrollWithin(bounds, { x: 0, y: -100 });
+  await assert.rejects(device.scrollWithin(bounds, { x: 0, y: 200 }), RangeError);
+  assert.deepEqual(calls, [
+    { name: 'mobile_scroll', arguments: { deviceId: device.id, x: 60, y: 170, deltaX: 0, deltaY: 100 } },
+    { name: 'mobile_scroll', arguments: { deviceId: device.id, x: 60, y: 70, deltaX: 0, deltaY: -100 } },
+  ]);
+});
+
 test('polls a fresh snapshot and clicks one exact ID when it becomes enabled', async t => {
   let reads = 0;
   const { bot, calls } = await connect(t, (name, args) => {
@@ -92,6 +121,23 @@ test('polls a fresh snapshot and clicks one exact ID when it becomes enabled', a
   assert.deepEqual(calls.at(-1), {
     name: 'mobile_click_on_screen_at_coordinates',
     arguments: { deviceId: device.id, x: 20, y: 30 },
+  });
+});
+
+test('clicks the portion of a native element inside the viewport', async t => {
+  let reads = 0;
+  const { bot, calls } = await connect(t, name => {
+    if (name === 'mobile_list_elements_on_screen') {
+      const left = ++reads === 1 ? 90 : 40;
+      return structured({ elements: [element('checkbox', { bounds: { left, right: 120, top: 30, bottom: 60 } })] });
+    }
+  });
+  const device = bot.device('simulator-fixture');
+  const viewport = { left: 0, right: 60, top: 0, bottom: 40 };
+  await device.getByTestId('checkbox').click({ within: viewport, timeout: 1_000 });
+  assert.equal(reads, 2);
+  assert.deepEqual(calls.at(-1), {
+    name: 'mobile_click_on_screen_at_coordinates', arguments: { deviceId: device.id, x: 50, y: 35 },
   });
 });
 

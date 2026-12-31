@@ -17,7 +17,8 @@ const integration = test.extend<{ server: Awaited<ReturnType<typeof serveMcp>> }
       } else if (name === 'mobile_list_elements_on_screen') {
         const entries = [
           element('email-field', { elementType: 'textField', focused: true, value: typed }),
-          element('sign-in-button', { bounds: { left: 50, top: 0, right: 70, bottom: 20 } }),
+          element('sign-in-button', { enabled: !submitted, bounds: { left: 50, top: 0, right: 70, bottom: 20 } }),
+          element('remember-email', { elementType: 'checkBox', checked: submitted }),
         ];
         if (submitted && ++workspaceReads >= 2) {
           entries.push(element('workspace-heading', { text: 'A fresh start, Alex.' }));
@@ -43,15 +44,30 @@ const integration = test.extend<{ server: Awaited<ReturnType<typeof serveMcp>> }
 
 integration('signs in to the demo workspace through the test fixture', async ({ device }) => {
   const input = device.locator({ testId: 'email-field', role: 'textbox' });
+  const submit = device.getByTestId('sign-in-button');
+  const remember = device.getByTestId('remember-email');
   const workspace = device.getByTestId('workspace-heading');
   await expect(workspace).toHaveCount(0);
   await expect(workspace).toBeHidden();
+  await expect(submit).toBeEnabled();
+  await expect(remember).not.toBeChecked();
   await integration.step('Sign in', async () => {
     await input.fill('alex@orbit.demo', { verify: true });
+    await expect(input).toBeFocused();
     await expect(input).toHaveValue('alex@orbit.demo');
-    await device.getByTestId('sign-in-button').click();
+    await submit.click();
   });
+  await expect(submit).toBeDisabled();
+  await expect(remember).toBeChecked();
   await expect(workspace).toHaveText('A fresh start, Alex.');
   await expect(workspace).toBeVisible();
   await expect(device.getByTestId('sign-in-progress')).not.toBeVisible();
+});
+
+integration('requires an observed state for positive and negated assertions', async ({ device }) => {
+  const button = device.getByTestId('sign-in-button');
+  const missing = device.getByTestId('missing');
+  await expect(expect(button).not.toBeChecked({ timeout: 100 })).rejects.toThrow('not to be checked');
+  await expect(expect(button).toBeFocused({ timeout: 100 })).rejects.toThrow('to be focused');
+  await expect(expect(missing).toBeDisabled({ timeout: 100 })).rejects.toThrow('to be disabled');
 });

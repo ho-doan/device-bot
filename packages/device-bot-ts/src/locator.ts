@@ -2,7 +2,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import type { Device } from './index.js';
 import { DeviceBotError, DeviceBotRequestTimeoutError, DeviceBotToolError } from './transport.js';
-import type { ElementSource, ElementType, FillOptions, Gesture, Role, Selector, TimeoutOptions, UIElement } from './types.js';
+import type {
+  Bounds, ClickOptions, ElementSource, ElementType, FillOptions, Gesture, Role, Selector, TimeoutOptions, UIElement,
+} from './types.js';
 
 const roleTypes: Partial<Record<Role, ElementType>> = {
   textbox: 'textField',
@@ -202,11 +204,20 @@ export class Locator {
     );
   }
 
-  async #actionable(deadline: number): Promise<UIElement> {
+  async #actionable(deadline: number, within?: Bounds): Promise<UIElement> {
     return this.#until(elements => {
       const element = this.#single(elements);
-      return element?.enabled && hasVisibleBounds(element) ? element : undefined;
-    }, 'to be visible and enabled', deadline);
+      if (!element?.enabled) return undefined;
+      if (!within) return hasVisibleBounds(element) ? element : undefined;
+      if (element.webContext) throw new DeviceBotError('Click bounds require native screen coordinates');
+      const clipped = { ...element, bounds: {
+        left: Math.max(element.bounds.left, within.left),
+        top: Math.max(element.bounds.top, within.top),
+        right: Math.min(element.bounds.right, within.right),
+        bottom: Math.min(element.bounds.bottom, within.bottom),
+      } };
+      return hasVisibleBounds(clipped) ? clipped : undefined;
+    }, within ? 'to be visible and enabled within the click bounds' : 'to be visible and enabled', deadline);
   }
 
   async #tap(element: UIElement, options: Gesture, deadline: number): Promise<void> {
@@ -218,9 +229,13 @@ export class Locator {
     );
   }
 
-  async click({ timeout }: TimeoutOptions = {}): Promise<void> {
+  async click({ timeout, within }: ClickOptions = {}): Promise<void> {
+    if (within && (![within.left, within.top, within.right, within.bottom].every(Number.isFinite) ||
+        within.right <= within.left || within.bottom <= within.top)) {
+      throw new RangeError('Click bounds must contain a finite screen area');
+    }
     const deadline = deadlineFor(timeout ?? this.device.actionTimeout);
-    await this.#tap(await this.#actionable(deadline), {}, deadline);
+    await this.#tap(await this.#actionable(deadline, within), {}, deadline);
   }
 
   async dblclick({ timeout }: TimeoutOptions = {}): Promise<void> {

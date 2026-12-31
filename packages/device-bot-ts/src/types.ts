@@ -31,6 +31,12 @@ export interface AppWindow extends AppTarget {
   focused: boolean;
 }
 
+export interface WindowQuery {
+  processId: number;
+  /** Exact title. Omit it when the process should have a single window. */
+  title?: string;
+}
+
 export type CapabilityStatus = 'available' | 'blocked' | 'unsupported' | 'unknown';
 
 export interface Capability {
@@ -108,6 +114,11 @@ export interface Selector extends RoleOptions {
 export interface TimeoutOptions {
   /** Milliseconds. Use 0 to disable the overall wait deadline. */
   timeout?: number;
+}
+
+export interface ClickOptions extends TimeoutOptions {
+  /** Clip pointer targeting to these native screen bounds. */
+  within?: Bounds;
 }
 
 export interface FillOptions extends TimeoutOptions {

@@ -1,12 +1,13 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { DeviceBotError, HttpSession } from './transport.js';
 import { Locator } from './locator.js';
 import type {
-  AppTarget, AppWindow, CapabilityReport, ConnectOptions, DeviceInfo, DeviceOptions,
+  AppTarget, AppWindow, Bounds, CapabilityReport, ConnectOptions, DeviceInfo, DeviceOptions,
   ElementQuery, Gesture, ImeAction, MatchOptions, Point, Role, RoleOptions, RunningApp,
-  ScreenshotOptions, Selector, UIElement, WebContext, WebViewport,
+  ScreenshotOptions, Selector, TimeoutOptions, UIElement, WebContext, WebViewport, WindowQuery,
 } from './types.js';
 
 export { DeviceBotError, DeviceBotToolError } from './transport.js';
@@ -115,12 +116,31 @@ export class Device {
     return structuredContent.apps;
   }
 
-  async listWindows(processId?: number): Promise<AppWindow[]> {
-    const { structuredContent } = await this.callTool<{ windows: AppWindow[] }>('mobile_list_windows', { processId });
+  async listWindows(processId?: number, timeout?: number): Promise<AppWindow[]> {
+    const { structuredContent } = await this.callTool<{ windows: AppWindow[] }>('mobile_list_windows', { processId }, timeout);
     if (!Array.isArray(structuredContent?.windows)) {
       throw new DeviceBotError('mobile_list_windows: missing windows');
     }
     return structuredContent.windows;
+  }
+
+  /** Wait for one matching desktop window. Ambiguous matches fail before activation. */
+  async waitForWindow({ processId, title }: WindowQuery, { timeout = this.actionTimeout }: TimeoutOptions = {}): Promise<AppWindow> {
+    if (!Number.isFinite(timeout) || timeout < 0) throw new RangeError('timeout must be non-negative and finite');
+    const deadline = timeout === 0 ? Infinity : performance.now() + timeout;
+    const description = title === undefined ? `PID ${processId}` : `PID ${processId} and title ${JSON.stringify(title)}`;
+    while (true) {
+      const remaining = Math.ceil(deadline - performance.now());
+      if (remaining <= 0) break;
+      const windows = await this.listWindows(processId, remaining === Infinity ? undefined : remaining);
+      const matches = windows.filter(window =>
+        window.processId === processId && (title === undefined || window.title === title));
+      if (matches.length === 1) return matches[0];
+      if (matches.length > 1) throw new DeviceBotError(`Multiple windows match ${description}. Select a unique window.`);
+      const wait = Math.min(200, deadline - performance.now());
+      if (wait > 0) await delay(wait);
+    }
+    throw new DeviceBotError(`Timed out waiting for a window with ${description}`);
   }
 
   async activateApp({ processId, windowId }: AppTarget): Promise<void> {
@@ -170,6 +190,15 @@ export class Device {
 
   async scroll(point: Point, delta: Point): Promise<void> {
     await this.callTool('mobile_scroll', { ...point, deltaX: delta.x, deltaY: delta.y });
+  }
+
+  /** Scroll inside a region, keeping both ends of a touch gesture inside its bounds. */
+  async scrollWithin({ left, top, right, bottom }: Bounds, delta: Point): Promise<void> {
+    if (![left, top, right, bottom, delta.x, delta.y].every(Number.isFinite) ||
+        Math.abs(delta.x) >= right - left || Math.abs(delta.y) >= bottom - top) {
+      throw new RangeError('Scroll displacement must fit inside the bounds');
+    }
+    await this.scroll({ x: (left + right + delta.x) / 2, y: (top + bottom + delta.y) / 2 }, delta);
   }
 
   async swipe(from: Point, to: Point, options: { durationMs?: number; mode?: 'drag' } = {}): Promise<void> {
